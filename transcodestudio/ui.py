@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
             b=QPushButton(label); b.clicked.connect(fn); bar.addWidget(b)
         bar.addStretch(); l.addLayout(bar)
         self.file_table=QTableWidget(0,5); self.file_table.setHorizontalHeaderLabels(["Fichier","Durée","Résolution","Vidéo","Audio"])
-        self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setWordWrap(True); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setWordWrap(True); self.file_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.file_table.setSelectionMode(QAbstractItemView.ExtendedSelection); l.addWidget(self.file_table,2)
         split=QSplitter(Qt.Horizontal); split.setChildrenCollapsible(False); l.addWidget(split,3)
         left=QWidget(); left.setMinimumWidth(420); form=QFormLayout(left); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
@@ -229,7 +229,7 @@ class MainWindow(QMainWindow):
         self.cancel_btn=QPushButton("Annuler la tâche"); self.cancel_btn.clicked.connect(self.cancel_current); self.cancel_btn.setEnabled(False)
         self.clearq_btn=QPushButton("Effacer les terminées"); self.clearq_btn.clicked.connect(self.clear_completed)
         row.addWidget(self.run_btn); row.addWidget(self.cancel_btn); row.addWidget(self.clearq_btn); row.addStretch(); l.addLayout(row)
-        self.queue_table=QTableWidget(0,5); self.queue_table.setHorizontalHeaderLabels(["Entrée","Sortie","État","Progression","Message"]); self.queue_table.horizontalHeader().setStretchLastSection(True); self.queue_table.setWordWrap(True); l.addWidget(self.queue_table,2)
+        self.queue_table=QTableWidget(0,5); self.queue_table.setHorizontalHeaderLabels(["Entrée","Sortie","État","Progression","Message"]); self.queue_table.horizontalHeader().setStretchLastSection(True); self.queue_table.setWordWrap(True); self.queue_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); l.addWidget(self.queue_table,2)
         self.progress=QProgressBar(); self.progress.setRange(0,100); l.addWidget(self.progress)
         self.log=QTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(190); l.addWidget(self.log)
         return w
@@ -240,7 +240,7 @@ class MainWindow(QMainWindow):
         row=QHBoxLayout(); self.profile_name=QLineEdit("Mon profil"); row.addWidget(self.profile_name)
         save=QPushButton("Enregistrer le profil"); save.clicked.connect(self.save_profile); load=QPushButton("Charger un profil"); load.clicked.connect(self.load_profile)
         row.addWidget(save); row.addWidget(load); l.addLayout(row)
-        self.profile_list=QTableWidget(0,2); self.profile_list.setHorizontalHeaderLabels(["Profil","Fichier"]); self.profile_list.horizontalHeader().setStretchLastSection(True); self.profile_list.setWordWrap(True); l.addWidget(self.profile_list)
+        self.profile_list=QTableWidget(0,2); self.profile_list.setHorizontalHeaderLabels(["Profil","Fichier"]); self.profile_list.horizontalHeader().setStretchLastSection(True); self.profile_list.setWordWrap(True); self.profile_list.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); l.addWidget(self.profile_list)
         self.refresh_profiles(); return w
 
     def _settings_tab(self):
