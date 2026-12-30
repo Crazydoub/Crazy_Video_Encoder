@@ -1,150 +1,214 @@
-import json, os, shutil, subprocess, re, signal, time
+"""Accès à FFmpeg / FFprobe : découverte, analyse des médias, capacités réelles."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
-def find_binary(name, custom=""):
+# Évite l'apparition d'une console à chaque appel sous Windows.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+TEXT_SUBTITLES = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text", "microdvd",
+                  "subviewer", "subviewer1", "sami", "realtext", "jacosub", "mpl2", "pjs", "vplayer", "stl"}
+BITMAP_SUBTITLES = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}
+
+# Chemins personnalisés, renseignés par les réglages de l'application.
+custom_paths = {"ffmpeg": "", "ffprobe": ""}
+
+
+# FFmpeg livré avec le logiciel : dans le paquet autonome, sinon dans vendor/ à côté des sources.
+BUNDLED_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent / "vendor")) / "ffmpeg"
+
+
+def find_binary(name: str) -> str | None:
+    """Ordre : chemin choisi dans Réglages, FFmpeg embarqué, puis celui du système."""
+    custom = custom_paths.get(name, "")
     if custom and Path(custom).is_file():
         return str(Path(custom))
+    bundled = BUNDLED_DIR / (f"{name}.exe" if os.name == "nt" else name)
+    if bundled.is_file():
+        return str(bundled)
     return shutil.which(name)
 
-def run_json(args):
-    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if p.returncode:
-        raise RuntimeError(p.stderr.strip() or f"Commande échouée ({p.returncode})")
-    return json.loads(p.stdout)
 
-def probe(path, ffprobe=""):
-    exe = find_binary("ffprobe", ffprobe)
+def require_binary(name: str) -> str:
+    exe = find_binary(name)
     if not exe:
-        raise RuntimeError("FFprobe introuvable. Installe FFmpeg ou indique son chemin dans Paramètres.")
-    return run_json([exe, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)])
-
-def encoders(ffmpeg=""):
-    exe = find_binary("ffmpeg", ffmpeg)
-    if not exe: return []
-    p = subprocess.run([exe, "-hide_banner", "-encoders"], capture_output=True, text=True, errors="replace")
-    out = p.stdout + p.stderr
-    return [line.split()[1] for line in out.splitlines() if re.match(r"\s*[VAS\.]{6}\s+\S+", line)]
-
-def hardware(ffmpeg=""):
-    exe = find_binary("ffmpeg", ffmpeg)
-    if not exe: return {}
-    p = subprocess.run([exe, "-hide_banner", "-hwaccels"], capture_output=True, text=True, errors="replace")
-    return {"hwaccels": [x.strip() for x in (p.stdout+p.stderr).splitlines()
-                         if x.strip() and x.strip() not in ("Hardware acceleration methods:",)]}
-
-def build_command(job, ffmpeg=""):
-    exe = find_binary("ffmpeg", ffmpeg)
-    if not exe: raise RuntimeError("FFmpeg introuvable.")
-    available = set(encoders(ffmpeg))
-    requested = job.get("video_codec", "libx264")
-    if requested == "auto":
-        requested = next((c for c in ("h264_nvenc", "h264_qsv", "h264_amf", "libx264") if c in available), "libx264")
-    args = [exe, "-hide_banner", "-y", "-i", job["input"]]
-    # Explicit stream selections use absolute FFmpeg stream indexes (0:<index>).
-    selected_video = job.get("selected_video")
-    selected_audio = job.get("selected_audio")
-    selected_subtitles = job.get("selected_subtitles")
-    if selected_video is not None:
-        for idx in selected_video: args += ["-map", f"0:{idx}"]
-    elif job.get("video_map"): args += ["-map", job["video_map"]]
-    else: args += ["-map", "0:v?"]
-    if selected_audio is not None:
-        for idx in selected_audio: args += ["-map", f"0:{idx}"]
-    elif job.get("audio_map"): args += ["-map", job["audio_map"]]
-    else: args += ["-map", "0:a?"]
-    if selected_subtitles is not None:
-        for idx in selected_subtitles: args += ["-map", f"0:{idx}"]
-    elif job.get("subtitle_map"): args += ["-map", job["subtitle_map"]]
-    elif job.get("keep_subtitles"): args += ["-map", "0:s?"]
-    args += ["-map_metadata", "0" if job.get("metadata", True) else "-1"]
-    args += ["-c:v", requested or "copy"]
-    acodec = job.get("audio_codec") or "copy"
-    args += ["-c:a", acodec]
-    if job.get("subtitle_codec") and job["subtitle_codec"] != "copy": args += ["-c:s", job["subtitle_codec"]]
-    elif job.get("subtitle_codec") == "copy": args += ["-c:s", "copy"]
-    if requested != "copy" and job.get("preset"): args += ["-preset", job["preset"]]
-    if requested != "copy" and job.get("quality") is not None:
-        # Quality switches are encoder-specific. Avoid passing x264's CRF option
-        # to hardware encoders that expect CQ/global_quality instead.
-        requested_mode = job.get("quality_mode", "-crf")
-        if requested in ("h264_nvenc", "hevc_nvenc", "av1_nvenc") and requested_mode == "-crf":
-            requested_mode = "-cq"
-        elif requested in ("h264_qsv", "hevc_qsv", "av1_qsv") and requested_mode in ("-crf", "-cq"):
-            requested_mode = "-global_quality"
-        elif requested in ("h264_amf", "hevc_amf", "av1_amf") and requested_mode in ("-crf", "-cq", "-global_quality"):
-            # AMF uses QP controls; a conservative constant-QP mapping is used.
-            args += ["-rc", "cqp", "-qp_i", str(job["quality"]), "-qp_p", str(job["quality"])]
-            requested_mode = None
-        if requested_mode:
-            args += [requested_mode, str(job["quality"])]
-    if requested != "copy" and job.get("bitrate"): args += ["-b:v", job["bitrate"]]
-    if acodec != "copy" and job.get("audio_bitrate"): args += ["-b:a", job["audio_bitrate"]]
-    filters = []
-    hdr_mode = job.get("hdr_mode", "preserve")
-    if hdr_mode == "tonemap_sdr":
-        # HDR10/BT.2020 PQ -> SDR Rec.709. Input transfer/primaries are explicit.
-        filters.extend([
-            "zscale=primariesin=bt2020:transferin=smpte2084:matrixin=bt2020nc:transfer=linear:npl=100",
-            "format=gbrpf32le",
-            "tonemap=tonemap=hable:desat=0",
-            "zscale=primaries=bt709:transfer=bt709:matrix=bt709:range=tv",
-            "format=yuv420p"
-        ])
-    if job.get("deinterlace"):
-        filters.append("yadif")
-    if job.get("crop"):
-        filters.append("crop=" + job["crop"])
-    if job.get("width") or job.get("height"):
-        w = job.get("width") or -2; h = job.get("height") or -2
-        filters.append(f"scale={w}:{h}:force_original_aspect_ratio=decrease")
-    if job.get("rotate") == "90": filters.append("transpose=1")
-    elif job.get("rotate") == "180": filters.extend(["hflip", "vflip"])
-    elif job.get("rotate") == "270": filters.append("transpose=2")
-    if job.get("grayscale"): filters.append("hue=s=0")
-    if job.get("denoise"): filters.append("hqdn3d=" + str(job["denoise"]))
-    if job.get("sharpen"): filters.append("unsharp=" + str(job["sharpen"]))
-    if filters:
-        if requested == "copy":
-            raise ValueError("Des filtres vidéo sont activés alors que le codec vidéo est réglé sur copy. Choisis un encodeur vidéo pour appliquer les filtres.")
-        args += ["-vf", ",".join(filters)]
-    if job.get("fps"): args += ["-r", str(job["fps"])]
-    if job.get("pixel_format") and hdr_mode != "tonemap_sdr": args += ["-pix_fmt", job["pixel_format"]]
-    if hdr_mode == "tag_sdr":
-        args += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
-    elif hdr_mode == "tag_hdr10":
-        args += ["-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc"]
-    if job.get("extra"):
-        import shlex
-        args += shlex.split(job["extra"], posix=(os.name != "nt"))
-    args += ["-progress", "pipe:1", "-nostats", job["output"]]
-    return args
-
-def duration_seconds(data):
-    try: return float(data.get("format", {}).get("duration", 0))
-    except (TypeError, ValueError): return 0
+        raise RuntimeError(f"{name} est introuvable. Installe FFmpeg ou indique son chemin dans Réglages.")
+    return exe
 
 
-def inspect_output(path, ffprobe=""):
-    """Vérifie qu'un fichier de sortie est lisible et expose ses flux."""
-    exe = find_binary("ffprobe", ffprobe)
-    if not exe:
-        raise RuntimeError("FFprobe introuvable : impossible de vérifier le fichier final.")
-    p = Path(path)
-    if not p.is_file() or p.stat().st_size <= 0:
-        raise RuntimeError("Le fichier de sortie est absent ou vide.")
-    data = run_json([
-        exe, "-v", "error", "-show_entries",
-        "format=duration,size,bit_rate,format_name:stream=codec_type,codec_name,width,height,sample_rate,channels",
-        "-of", "json", str(p)
-    ])
-    streams = data.get("streams", [])
-    if not streams:
-        raise RuntimeError("FFprobe ne détecte aucun flux dans le fichier de sortie.")
+def run(args: list[str], timeout: float | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=timeout, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+
+
+def _number(value, default=0.0) -> float:
     try:
-        duration = float(data.get("format", {}).get("duration", 0) or 0)
+        return float(value)
     except (TypeError, ValueError):
-        duration = 0.0
-    if duration <= 0:
-        raise RuntimeError("La durée du fichier final est nulle ou indéterminée.")
-    return {"path": str(p), "size": p.stat().st_size, "duration": duration,
-            "format": data.get("format", {}).get("format_name", "?"), "streams": streams}
+        return default
+
+
+def _ratio(value: str | None) -> float:
+    try:
+        num, den = str(value).split("/")
+        return float(num) / float(den) if float(den) else 0.0
+    except (ValueError, ZeroDivisionError):
+        return 0.0
+
+
+@dataclass
+class Stream:
+    index: int
+    kind: str                 # video | audio | subtitle | attachment | data
+    codec: str
+    language: str = "und"
+    title: str = ""
+    channels: int = 0
+    layout: str = ""
+    sample_rate: int = 0
+    bit_rate: float = 0.0
+    width: int = 0
+    height: int = 0
+    fps: float = 0.0
+    pix_fmt: str = ""
+    color_transfer: str = ""
+    default: bool = False
+    forced: bool = False
+    attached_pic: bool = False
+
+    @property
+    def is_text_subtitle(self) -> bool:
+        return self.codec in TEXT_SUBTITLES
+
+    @property
+    def is_hdr(self) -> bool:
+        return self.color_transfer in ("smpte2084", "arib-std-b67")
+
+
+@dataclass
+class MediaFile:
+    path: str
+    duration: float = 0.0
+    size: int = 0
+    format_name: str = ""
+    bit_rate: float = 0.0
+    streams: list[Stream] = field(default_factory=list)
+
+    @property
+    def name(self) -> str:
+        return Path(self.path).name
+
+    @property
+    def video(self) -> Stream | None:
+        return next((s for s in self.streams if s.kind == "video" and not s.attached_pic), None)
+
+    @property
+    def audio(self) -> list[Stream]:
+        return [s for s in self.streams if s.kind == "audio"]
+
+    @property
+    def subtitles(self) -> list[Stream]:
+        return [s for s in self.streams if s.kind == "subtitle"]
+
+    def stream(self, index: int) -> Stream | None:
+        return next((s for s in self.streams if s.index == index), None)
+
+
+def parse_probe(path: str, data: dict) -> MediaFile:
+    fmt = data.get("format", {})
+    media = MediaFile(path=str(path), duration=_number(fmt.get("duration")), size=int(_number(fmt.get("size"))),
+                      format_name=fmt.get("format_name", ""), bit_rate=_number(fmt.get("bit_rate")))
+    for raw in data.get("streams", []):
+        tags = {k.lower(): v for k, v in raw.get("tags", {}).items()}
+        disp = raw.get("disposition", {})
+        media.streams.append(Stream(
+            index=int(raw.get("index", 0)),
+            kind=raw.get("codec_type", "data"),
+            codec=raw.get("codec_name", "?"),
+            language=tags.get("language", "und"),
+            title=tags.get("title", ""),
+            channels=int(_number(raw.get("channels"))),
+            layout=raw.get("channel_layout", ""),
+            sample_rate=int(_number(raw.get("sample_rate"))),
+            # Les MKV stockent souvent le débit dans le tag « BPS ».
+            bit_rate=_number(raw.get("bit_rate") or tags.get("bps") or tags.get("bps-eng")),
+            width=int(_number(raw.get("width"))),
+            height=int(_number(raw.get("height"))),
+            fps=_ratio(raw.get("avg_frame_rate")) or _ratio(raw.get("r_frame_rate")),
+            pix_fmt=raw.get("pix_fmt", ""),
+            color_transfer=raw.get("color_transfer", ""),
+            default=bool(disp.get("default")),
+            forced=bool(disp.get("forced")),
+            attached_pic=bool(disp.get("attached_pic")),
+        ))
+    return media
+
+
+def probe(path: str) -> MediaFile:
+    result = run([require_binary("ffprobe"), "-v", "error", "-show_format", "-show_streams",
+                  "-of", "json", str(path)], timeout=120)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"FFprobe a échoué ({result.returncode})")
+    media = parse_probe(path, json.loads(result.stdout or "{}"))
+    if not any(s.kind in ("video", "audio") for s in media.streams):
+        raise RuntimeError("Aucune piste vidéo ou audio détectée.")
+    return media
+
+
+def listed_encoders() -> set[str]:
+    exe = find_binary("ffmpeg")
+    if not exe:
+        return set()
+    out = run([exe, "-hide_banner", "-encoders"], timeout=30).stdout
+    return set(re.findall(r"^\s*[VAS][A-Z\.]{5}\s+(\S+)", out, re.MULTILINE))
+
+
+def encoder_works(name: str) -> bool:
+    """Un encodeur matériel peut être compilé dans FFmpeg sans que le GPU le gère : on l'essaie."""
+    exe = find_binary("ffmpeg")
+    if not exe:
+        return False
+    try:
+        return run([exe, "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=size=640x360:rate=10",
+                    "-frames:v", "3", "-pix_fmt", "yuv420p", "-c:v", name, "-f", "null", os.devnull],
+                   timeout=20).returncode == 0
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+
+
+HARDWARE_SUFFIXES = ("_nvenc", "_qsv", "_amf", "_videotoolbox")
+
+
+def detect_encoders() -> set[str]:
+    """Encodeurs réellement utilisables sur cette machine."""
+    listed = listed_encoders()
+    return {e for e in listed if not e.endswith(HARDWARE_SUFFIXES) or encoder_works(e)}
+
+
+def has_filter(name: str) -> bool:
+    exe = find_binary("ffmpeg")
+    if not exe:
+        return False
+    out = run([exe, "-hide_banner", "-filters"], timeout=30).stdout
+    return re.search(rf"\s{re.escape(name)}\s", out) is not None
+
+
+def human_size(size: float) -> str:
+    if size >= 1e9:
+        return f"{size / 1e9:.2f} Go"
+    if size >= 1e6:
+        return f"{size / 1e6:.1f} Mo"
+    return f"{size / 1e3:.0f} Ko"
+
+
+def human_time(seconds: float) -> str:
+    total = max(0, int(seconds))
+    h, m, s = total // 3600, total // 60 % 60, total % 60
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
