@@ -637,6 +637,8 @@ class MainWindow(QMainWindow):
         paths,_=QFileDialog.getOpenFileNames(self,"Ajouter des vidéos",str(Path.home()),"Vidéos (*.mp4 *.mkv *.mov *.avi *.webm *.m4v *.ts *.mts *.mpg *.mpeg *.wmv *.flv);;Tous les fichiers (*)")
         for p in paths:
             if p not in self.files: self.files.append(p); self.add_file_row(p)
+        if hasattr(self, "file_count"):
+            self.file_count.setText(f"{len(self.files)} fichier(s)")
     def add_file_row(self,p):
         r=self.file_table.rowCount(); self.file_table.insertRow(r)
         self.file_table.setItem(r,0,QTableWidgetItem(Path(p).name))
@@ -645,7 +647,12 @@ class MainWindow(QMainWindow):
     def remove_files(self):
         rows=sorted({x.row() for x in self.file_table.selectedItems()},reverse=True)
         for r in rows: self.files.pop(r); self.file_table.removeRow(r)
-    def clear_files(self): self.files=[]; self.file_table.setRowCount(0); self.info.clear()
+        if hasattr(self, "file_count"):
+            self.file_count.setText(f"{len(self.files)} fichier(s)")
+    def clear_files(self):
+        self.files=[]; self.file_table.setRowCount(0); self.info.clear()
+        if hasattr(self, "file_count"):
+            self.file_count.setText("0 fichier")
     def selected_path(self):
         rows=self.file_table.selectionModel().selectedRows()
         return self.files[rows[0].row()] if rows else (self.files[0] if self.files else None)
