@@ -11,50 +11,53 @@ from .worker import EncodeWorker
 from .studio import StudioTab
 
 APP_STYLE = """
-QWidget { background:#0d141d; color:#e7edf5; font-family:"Segoe UI"; font-size:10pt; }
-QMainWindow { background:#0d141d; }
-QLabel { color:#dce5ef; }
-QLabel#brandTitle { color:#8fcaff; font-size:22pt; font-weight:800; letter-spacing:1px; }
-QLabel#brandSubtitle, QLabel#mutedText, QLabel#eyebrow { color:#8b9bad; font-size:9pt; }
-QLabel#pageTitle { color:#f1f6fc; font-size:17pt; font-weight:700; }
-QLabel#sectionTitle { color:#dbe8f5; font-size:11pt; font-weight:700; }
-QLabel#engineStatus { color:#b9ddf7; font-weight:600; }
-QWidget#statusPanel { background:#172433; border:1px solid #2a4055; border-radius:10px; }
+QWidget { background:#0b1119; color:#e8eef6; font-family:"Segoe UI"; font-size:10pt; }
+QMainWindow { background:#0b1119; }
+QLabel { color:#dce6f1; }
+QLabel#brandTitle { color:#f0f6ff; font-size:25pt; font-weight:800; letter-spacing:1.4px; }
+QLabel#brandSubtitle, QLabel#mutedText, QLabel#eyebrow { color:#8295aa; font-size:9pt; }
+QLabel#pageTitle { color:#f4f7fb; font-size:19pt; font-weight:750; }
+QLabel#sectionTitle { color:#dce8f5; font-size:11pt; font-weight:700; }
+QLabel#engineStatus { color:#8ed0ff; font-weight:700; }
+QWidget#statusPanel { background:#121f2d; border:1px solid #263d52; border-radius:12px; }
 QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QTextEdit,QTableWidget {
- background:#151f2b; color:#edf4fb; border:1px solid #2b3c4e; border-radius:7px;
- padding:7px 9px; selection-background-color:#2867a5; min-height:22px;
+ background:#101c29; color:#edf4fb; border:1px solid #26394c; border-radius:8px;
+ padding:8px 10px; selection-background-color:#176eaa; min-height:24px;
 }
-QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus,QTextEdit:focus,QTableWidget:focus { border:1px solid #5aa8e4; }
-QPushButton { background:#202f40; color:#edf5fc; border:1px solid #344b61; border-radius:7px; padding:8px 13px; min-height:22px; font-weight:600; }
-QPushButton:hover { background:#2b435a; border-color:#527da1; }
-QPushButton:pressed { background:#182636; }
-QPushButton:disabled { color:#718093; background:#17212c; border-color:#263442; }
-QPushButton#primaryButton { background:#1769a6; border:1px solid #348ac8; color:white; padding:10px 17px; font-weight:700; }
-QPushButton#primaryButton:hover { background:#2181c4; }
-QTabWidget::pane { border:1px solid #26384a; border-radius:10px; background:#111a25; top:-1px; }
-QTabBar::tab { background:#172331; color:#9eafc1; padding:11px 18px; margin-right:4px; border-top-left-radius:7px; border-top-right-radius:7px; font-weight:600; }
-QTabBar::tab:selected { background:#214b6d; color:#ffffff; }
-QTabBar#settingsTabs::tab { padding:9px 14px; }
-QHeaderView::section { background:#1e3042; color:#a9c5dc; padding:9px; border:0; font-size:9pt; font-weight:700; }
-QTableWidget { gridline-color:transparent; alternate-background-color:#182432; }
-QTableWidget::item { padding:5px; border-bottom:1px solid #223140; }
-QProgressBar { border:1px solid #304457; border-radius:6px; text-align:center; background:#172331; min-height:18px; color:#eaf4fb; }
-QProgressBar::chunk { background:#2388ca; border-radius:5px; }
-QGroupBox { background:#131e2a; border:1px solid #293d50; border-radius:9px; margin-top:13px; padding:15px 12px 12px; font-weight:700; color:#dceaf7; }
-QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px; color:#8fcaff; }
+QLineEdit:hover,QComboBox:hover,QSpinBox:hover,QDoubleSpinBox:hover { border-color:#3c6382; }
+QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus,QTextEdit:focus,QTableWidget:focus { border:1px solid #55b4f2; }
+QPushButton { background:#182838; color:#eaf3fb; border:1px solid #2b4359; border-radius:8px; padding:9px 15px; min-height:25px; font-weight:650; }
+QPushButton:hover { background:#223b51; border-color:#4c83a9; }
+QPushButton:pressed { background:#102131; }
+QPushButton:disabled { color:#627488; background:#111b26; border-color:#1d2b39; }
+QPushButton#primaryButton { background:#0879bd; border:1px solid #279cde; color:white; padding:11px 19px; font-weight:750; }
+QPushButton#primaryButton:hover { background:#1092d8; }
+QTabWidget::pane { border:1px solid #23384b; border-radius:11px; background:#0e1924; top:-1px; }
+QTabBar::tab { background:#111e2b; color:#91a5b9; padding:12px 19px; margin-right:5px; border:1px solid #1d3041; border-bottom:0; border-top-left-radius:8px; border-top-right-radius:8px; font-weight:650; }
+QTabBar::tab:selected { background:#173c58; color:#f4f9ff; border-color:#2d6388; }
+QTabBar::tab:hover:!selected { background:#1a2c3c; color:#dceaf7; }
+QTabBar#settingsTabs::tab { padding:10px 15px; }
+QHeaderView::section { background:#172a3b; color:#a9c8e0; padding:11px 10px; border:0; font-size:9pt; font-weight:750; }
+QTableWidget { gridline-color:transparent; alternate-background-color:#132231; }
+QTableWidget::item { padding:7px; border-bottom:1px solid #1c3040; }
+QTableWidget::item:selected { background:#174c70; color:white; }
+QProgressBar { border:1px solid #2a4358; border-radius:7px; text-align:center; background:#101e2b; min-height:19px; color:#eaf4fb; }
+QProgressBar::chunk { background:#1595d2; border-radius:6px; }
+QGroupBox { background:#101c28; border:1px solid #263c50; border-radius:11px; margin-top:17px; padding:19px 14px 14px; font-weight:700; color:#e1edf8; }
+QGroupBox::title { subcontrol-origin:margin; left:14px; padding:0 7px; color:#8dcfff; }
 QScrollArea { border:0; background:transparent; }
-QSlider::groove:horizontal { height:5px; background:#2b3b4d; border-radius:2px; }
-QSlider::handle:horizontal { background:#61b4ef; width:13px; margin:-5px 0; border-radius:6px; }
-QLabel#estimateLabel { color:#9bcdf3; font-weight:600; }
-QLabel#helpBar { background:#172635; color:#b9d8ef; border:1px solid #2d4b63; border-left:4px solid #4b9bd2; border-radius:8px; padding:9px 12px; }
-QToolTip { background:#202d3b; color:#f3f7fb; border:1px solid #54718d; padding:8px; }
+QSlider::groove:horizontal { height:6px; background:#26394b; border-radius:3px; }
+QSlider::handle:horizontal { background:#55b9f4; border:2px solid #0e1b28; width:15px; margin:-6px 0; border-radius:8px; }
+QLabel#estimateLabel { color:#9bd8ff; font-weight:700; }
+QLabel#helpBar { background:#122638; color:#bcdcf2; border:1px solid #264a65; border-left:4px solid #1697d6; border-radius:9px; padding:10px 13px; }
+QToolTip { background:#172838; color:#f3f7fb; border:1px solid #47708f; padding:8px; }
 """
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Transcode Studio")
-        self.resize(1440, 940)
+        self.resize(1520, 980)
         self.setMinimumSize(900, 620)
         self.setStyleSheet(APP_STYLE)
         self.files=[]; self.jobs=[]; self.worker=None
@@ -81,8 +84,8 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(22, 18, 22, 16)
-        root.setSpacing(14)
+        root.setContentsMargins(26, 22, 26, 20)
+        root.setSpacing(17)
 
         header = QHBoxLayout()
         brand = QVBoxLayout()
@@ -229,7 +232,7 @@ class MainWindow(QMainWindow):
         codec_form.addRow("Preset", self.preset)
         layout.addWidget(codec_box)
         layout.addStretch(1)
-        self.settings_tabs.addTab(scroll, "Sortie & codecs")
+        self.settings_tabs.addTab(scroll, "Sortie et codecs")
 
         # Réglages vidéo
         scroll, layout = make_page()
@@ -302,7 +305,7 @@ class MainWindow(QMainWindow):
         cf.addRow("Traitement couleur", self.hdr_mode)
         layout.addWidget(color_box)
         layout.addStretch(1)
-        self.settings_tabs.addTab(scroll, "Vidéo & image")
+        self.settings_tabs.addTab(scroll, "Image et vidéo")
 
         # Audio et sous-titres
         scroll, layout = make_page()
@@ -372,7 +375,7 @@ class MainWindow(QMainWindow):
         self.info.setMaximumHeight(150)
         layout.addWidget(self.info)
         layout.addStretch(1)
-        self.settings_tabs.addTab(scroll, "Audio & sous-titres")
+        self.settings_tabs.addTab(scroll, "Audio et sous-titres")
 
         # Réglages avancés
         scroll, layout = make_page()
@@ -397,7 +400,7 @@ class MainWindow(QMainWindow):
         advanced_layout.addWidget(self.extra)
         layout.addWidget(advanced_box)
         layout.addStretch(1)
-        self.settings_tabs.addTab(scroll, "Avancé")
+        self.settings_tabs.addTab(scroll, "Options avancées")
 
         footer = QHBoxLayout()
         self.size_estimate = QLabel("Taille estimée : analyse un média pour calculer.")
