@@ -11,28 +11,42 @@ from .worker import EncodeWorker
 from .studio import StudioTab
 
 APP_STYLE = """
-QWidget { background:#10151d; color:#e7edf5; font-size:10pt; font-family:"Segoe UI"; }
-QMainWindow { background:#10151d; }
+QWidget { background:#0d141d; color:#e7edf5; font-family:"Segoe UI"; font-size:10pt; }
+QMainWindow { background:#0d141d; }
 QLabel { color:#dce5ef; }
+QLabel#brandTitle { color:#8fcaff; font-size:22pt; font-weight:800; letter-spacing:1px; }
+QLabel#brandSubtitle, QLabel#mutedText, QLabel#eyebrow { color:#8b9bad; font-size:9pt; }
+QLabel#pageTitle { color:#f1f6fc; font-size:17pt; font-weight:700; }
+QLabel#sectionTitle { color:#dbe8f5; font-size:11pt; font-weight:700; }
+QLabel#engineStatus { color:#b9ddf7; font-weight:600; }
+QWidget#statusPanel { background:#172433; border:1px solid #2a4055; border-radius:10px; }
 QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QTextEdit,QTableWidget {
- background:#192330; color:#eef4fb; border:1px solid #344456; border-radius:8px;
- padding:7px; selection-background-color:#2867a5; min-height:20px;
+ background:#151f2b; color:#edf4fb; border:1px solid #2b3c4e; border-radius:7px;
+ padding:7px 9px; selection-background-color:#2867a5; min-height:22px;
 }
-QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus,QTextEdit:focus,QTableWidget:focus { border:1px solid #58a6e8; }
-QPushButton { background:#253548; color:#f2f7fc; border:1px solid #3c526a; border-radius:8px; padding:9px 14px; min-height:20px; }
-QPushButton:hover { background:#304b68; border-color:#5b8fbd; }
-QPushButton:pressed { background:#1b2b3c; }
-QPushButton:disabled { color:#788797; background:#19222d; border-color:#293542; }
-QTabWidget::pane { border:1px solid #2d3b4b; border-radius:9px; top:-1px; }
-QTabBar::tab { background:#192330; color:#aebdcd; padding:10px 16px; margin-right:4px; border-top-left-radius:7px; border-top-right-radius:7px; }
-QTabBar::tab:selected { background:#24496b; color:#ffffff; }
-QHeaderView::section { background:#243345; color:#dce9f6; padding:9px; border:0; font-weight:600; }
-QTableWidget { gridline-color:#2a3948; alternate-background-color:#1c2937; }
-QProgressBar { border:1px solid #344456; border-radius:7px; text-align:center; background:#192330; min-height:17px; }
-QProgressBar::chunk { background:#3186c8; border-radius:6px; }
-QGroupBox { border:1px solid #2d4053; border-radius:10px; margin-top:15px; padding:13px 10px 10px 10px; font-weight:600; }
-QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px; color:#8fc8f5; }
+QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus,QTextEdit:focus,QTableWidget:focus { border:1px solid #5aa8e4; }
+QPushButton { background:#202f40; color:#edf5fc; border:1px solid #344b61; border-radius:7px; padding:8px 13px; min-height:22px; font-weight:600; }
+QPushButton:hover { background:#2b435a; border-color:#527da1; }
+QPushButton:pressed { background:#182636; }
+QPushButton:disabled { color:#718093; background:#17212c; border-color:#263442; }
+QPushButton#primaryButton { background:#1769a6; border:1px solid #348ac8; color:white; padding:10px 17px; font-weight:700; }
+QPushButton#primaryButton:hover { background:#2181c4; }
+QTabWidget::pane { border:1px solid #26384a; border-radius:10px; background:#111a25; top:-1px; }
+QTabBar::tab { background:#172331; color:#9eafc1; padding:11px 18px; margin-right:4px; border-top-left-radius:7px; border-top-right-radius:7px; font-weight:600; }
+QTabBar::tab:selected { background:#214b6d; color:#ffffff; }
+QTabBar#settingsTabs::tab { padding:9px 14px; }
+QHeaderView::section { background:#1e3042; color:#a9c5dc; padding:9px; border:0; font-size:9pt; font-weight:700; }
+QTableWidget { gridline-color:transparent; alternate-background-color:#182432; }
+QTableWidget::item { padding:5px; border-bottom:1px solid #223140; }
+QProgressBar { border:1px solid #304457; border-radius:6px; text-align:center; background:#172331; min-height:18px; color:#eaf4fb; }
+QProgressBar::chunk { background:#2388ca; border-radius:5px; }
+QGroupBox { background:#131e2a; border:1px solid #293d50; border-radius:9px; margin-top:13px; padding:15px 12px 12px; font-weight:700; color:#dceaf7; }
+QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px; color:#8fcaff; }
 QScrollArea { border:0; background:transparent; }
+QSlider::groove:horizontal { height:5px; background:#2b3b4d; border-radius:2px; }
+QSlider::handle:horizontal { background:#61b4ef; width:13px; margin:-5px 0; border-radius:6px; }
+QLabel#estimateLabel { color:#9bcdf3; font-weight:600; }
+QLabel#helpBar { background:#172635; color:#b9d8ef; border:1px solid #2d4b63; border-left:4px solid #4b9bd2; border-radius:8px; padding:9px 12px; }
 QToolTip { background:#202d3b; color:#f3f7fb; border:1px solid #54718d; padding:8px; }
 """
 
@@ -62,205 +76,537 @@ class MainWindow(QMainWindow):
         self.audio_timer = QTimer(self); self.audio_timer.setInterval(250); self.audio_timer.timeout.connect(self._audio_position_tick)
         self.refresh_engine()
 
+
     def _build(self):
-        central=QWidget(); self.setCentralWidget(central); root=QVBoxLayout(central)
-        root.setContentsMargins(18,14,18,12); root.setSpacing(12)
-        head=QHBoxLayout(); title=QLabel("TRANSCODE STUDIO"); title.setStyleSheet("font-size:21pt;font-weight:700;color:#8bc9ff; letter-spacing:1px;")
-        subtitle=QLabel("ENCODAGE • MONTAGE • ANALYSE"); subtitle.setStyleSheet("color:#8296aa;font-size:9pt;")
-        brand=QVBoxLayout(); brand.setSpacing(0); brand.addWidget(title); brand.addWidget(subtitle)
-        head.addLayout(brand); head.addStretch(); self.engine_status=QLabel("Détection FFmpeg…"); self.engine_status.setStyleSheet("background:#1b2a38;border:1px solid #344b60;border-radius:8px;padding:8px 12px;color:#a8d7fb;")
-        head.addWidget(self.engine_status); root.addLayout(head)
-        self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); root.addWidget(self.tabs,1)
-        self.help_bar=QLabel("AIDE CONTEXTUELLE  •  Survole un réglage pour afficher ici son explication et ses conséquences.")
-        self.help_bar.setWordWrap(True); self.help_bar.setMinimumHeight(42); self.help_bar.setMaximumHeight(68)
-        self.help_bar.setStyleSheet("QLabel { background:#172535; color:#b9d8ef; border:1px solid #2d4b63; border-left:4px solid #4b9bd2; border-radius:8px; padding:9px 12px; }")
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(22, 18, 22, 16)
+        root.setSpacing(14)
+
+        header = QHBoxLayout()
+        brand = QVBoxLayout()
+        brand.setSpacing(2)
+        title = QLabel("TRANSCODE STUDIO")
+        title.setObjectName("brandTitle")
+        subtitle = QLabel("CONVERSION  /  MONTAGE  /  ANALYSE")
+        subtitle.setObjectName("brandSubtitle")
+        brand.addWidget(title)
+        brand.addWidget(subtitle)
+        header.addLayout(brand)
+        header.addStretch(1)
+
+        status_panel = QWidget()
+        status_panel.setObjectName("statusPanel")
+        status_layout = QVBoxLayout(status_panel)
+        status_layout.setContentsMargins(14, 8, 14, 8)
+        status_layout.setSpacing(3)
+        status_caption = QLabel("MOTEURS MULTIMÉDIAS")
+        status_caption.setObjectName("eyebrow")
+        self.engine_status = QLabel("Détection FFmpeg…")
+        self.engine_status.setObjectName("engineStatus")
+        status_layout.addWidget(status_caption)
+        status_layout.addWidget(self.engine_status)
+        header.addWidget(status_panel)
+        root.addLayout(header)
+
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("mainTabs")
+        self.tabs.setDocumentMode(True)
+        root.addWidget(self.tabs, 1)
+
+        self.help_bar = QLabel("AIDE  ·  Sélectionne un réglage pour afficher son rôle et ses conséquences.")
+        self.help_bar.setObjectName("helpBar")
+        self.help_bar.setWordWrap(True)
         root.addWidget(self.help_bar)
-        self.tabs.addTab(self._convert_tab(),"Conversion")
-        self.studio_tab=StudioTab(self.ffmpeg,self.ffprobe)
-        self.tabs.addTab(self.studio_tab,"Studio vidéo")
-        self.tabs.addTab(self._queue_tab(),"File d'attente")
-        self.tabs.addTab(self._profiles_tab(),"Profils")
-        self.tabs.addTab(self._settings_tab(),"Moteur & paramètres")
-        self.tabs.addTab(self._about_tab(),"Aide")
+
+        self.tabs.addTab(self._convert_tab(), "Conversion")
+        self.studio_tab = StudioTab(self.ffmpeg, self.ffprobe)
+        self.tabs.addTab(self.studio_tab, "Studio vidéo")
+        self.tabs.addTab(self._queue_tab(), "File d’attente")
+        self.tabs.addTab(self._profiles_tab(), "Profils")
+        self.tabs.addTab(self._settings_tab(), "Moteur")
+        self.tabs.addTab(self._about_tab(), "À propos")
 
     def _convert_tab(self):
-        w=QWidget(); outer=QVBoxLayout(w); outer.setContentsMargins(0,0,0,0)
-        scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        content=QWidget(); l=QVBoxLayout(content); l.setContentsMargins(12,12,12,12); l.setSpacing(12)
-        bar=QHBoxLayout()
-        for label,fn in [("＋ Ajouter",self.add_files),("− Retirer",self.remove_files),("Vider la liste",self.clear_files),("Analyser",self.analyze_selected)]:
-            b=QPushButton(label); b.clicked.connect(fn); b.setMinimumWidth(105); bar.addWidget(b)
-        bar.addStretch(); l.addLayout(bar)
-        self.file_table=QTableWidget(0,5); self.file_table.setHorizontalHeaderLabels(["Fichier","Durée","Résolution","Vidéo","Audio"])
-        self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setWordWrap(True); self.file_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.file_table.setSelectionMode(QAbstractItemView.ExtendedSelection); l.addWidget(self.file_table,2)
-        settings_tabs=QTabWidget(); settings_tabs.setDocumentMode(True); settings_tabs.setMovable(False); l.addWidget(settings_tabs,3)
-        left=QWidget(); form=QFormLayout(left); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
-        self.output=QLineEdit(str(Path.home()/"Videos"/"converted")); outrow=QHBoxLayout(); outrow.addWidget(self.output); ob=QPushButton("…"); ob.clicked.connect(self.pick_output); outrow.addWidget(ob); form.addRow("Dossier de sortie",outrow)
-        self.container=QComboBox(); self.container.addItems(["mp4","mkv","mov","webm","avi","m4v"]); form.addRow("Conteneur",self.container)
-        self.vcodec=QComboBox(); self.vcodec.addItems(["auto","libx264","libx265","libsvtav1","mpeg4","copy","h264_nvenc","hevc_nvenc","av1_nvenc","h264_qsv","hevc_qsv","av1_qsv","h264_amf","hevc_amf","av1_amf"]); form.addRow("Codec vidéo",self.vcodec)
-        self.acodec=QComboBox(); self.acodec.addItems(["aac","libopus","libmp3lame","flac","ac3","copy","pcm_s16le"]); form.addRow("Codec audio",self.acodec)
-        self.preset=QComboBox(); self.preset.addItems(["","ultrafast","superfast","veryfast","faster","fast","medium","slow","slower","veryslow","p1","p2","p3","p4","p5","p6","p7"]); form.addRow("Preset",self.preset)
-        self.qmode=QComboBox(); self.qmode.addItems(["-crf","-cq","-global_quality"]); form.addRow("Mode qualité",self.qmode)
-        self.quality=QSpinBox(); self.quality.setRange(0,63); self.quality.setValue(23); form.addRow("Qualité (CRF/CQ)",self.quality)
-        self.bitrate=QLineEdit(); self.bitrate.setPlaceholderText("Ex. 5000k (optionnel)"); form.addRow("Débit vidéo",self.bitrate)
-        self.abitrate=QLineEdit("192k"); form.addRow("Débit audio",self.abitrate)
-        dims=QHBoxLayout(); self.width=QSpinBox(); self.width.setRange(0,16384); self.width.setSpecialValueText("Auto"); self.height=QSpinBox(); self.height.setRange(0,16384); self.height.setSpecialValueText("Auto"); dims.addWidget(QLabel("L")); dims.addWidget(self.width); dims.addWidget(QLabel("H")); dims.addWidget(self.height); form.addRow("Résolution",dims)
-        self.fps=QLineEdit(); self.fps.setPlaceholderText("Conserver la source"); form.addRow("FPS",self.fps)
-        self.pix=QComboBox(); self.pix.addItems(["","yuv420p","yuv422p","yuv444p","yuv420p10le","yuv422p10le","yuv444p10le"]); form.addRow("Pixel format",self.pix)
-        filters=QGroupBox("Filtres vidéo")
-        fl=QFormLayout(filters)
-        self.crop=QLineEdit(); self.crop.setPlaceholderText("Ex. 1920:800:0:140 — vide = aucun recadrage")
-        fl.addRow("Recadrage (w:h:x:y)",self.crop)
-        self.rotate=QComboBox(); self.rotate.addItems(["Aucune","90","180","270"]); fl.addRow("Rotation",self.rotate)
-        self.deinterlace=QCheckBox("Désentrelacer (YADIF)"); fl.addRow("Désentrelacement",self.deinterlace)
-        self.grayscale=QCheckBox("Noir et blanc"); fl.addRow("Couleur",self.grayscale)
-        self.denoise=QComboBox(); self.denoise.addItems(["Aucun","1.0:1.0:3:3","2.0:1.5:6:6","3.0:2.0:8:8"]); fl.addRow("Débruitage HQDN3D",self.denoise)
-        self.sharpen=QComboBox(); self.sharpen.addItems(["Aucun","5:5:0.5:5:5:0.0","7:7:1.0:7:7:0.0"]); fl.addRow("Netteté",self.sharpen)
-        form.addRow(filters)
-        colorbox=QGroupBox("Gestion HDR / colorimétrie")
-        colorform=QFormLayout(colorbox)
-        self.hdr_mode=QComboBox()
-        self.hdr_mode.addItem("Conserver la source / métadonnées", "preserve")
+        page = QWidget()
+        root = QVBoxLayout(page)
+        root.setContentsMargins(4, 12, 4, 8)
+        root.setSpacing(12)
+
+        intro = QHBoxLayout()
+        heading = QVBoxLayout()
+        h = QLabel("Préparer une conversion")
+        h.setObjectName("pageTitle")
+        desc = QLabel("Ajoute tes médias, règle les paramètres, puis place les tâches dans la file.")
+        desc.setObjectName("mutedText")
+        heading.addWidget(h)
+        heading.addWidget(desc)
+        intro.addLayout(heading)
+        intro.addStretch(1)
+        self.add_btn = QPushButton("＋  Ajouter des fichiers")
+        self.add_btn.setObjectName("primaryButton")
+        self.add_btn.clicked.connect(self.add_files)
+        intro.addWidget(self.add_btn)
+        root.addLayout(intro)
+
+        toolbar = QHBoxLayout()
+        self.remove_btn = QPushButton("Retirer la sélection")
+        self.remove_btn.clicked.connect(self.remove_files)
+        self.clear_btn = QPushButton("Vider la liste")
+        self.clear_btn.clicked.connect(self.clear_files)
+        self.analyze_btn = QPushButton("Analyser le média")
+        self.analyze_btn.clicked.connect(self.analyze_selected)
+        toolbar.addWidget(self.remove_btn)
+        toolbar.addWidget(self.clear_btn)
+        toolbar.addWidget(self.analyze_btn)
+        toolbar.addStretch(1)
+        self.file_count = QLabel("0 fichier")
+        self.file_count.setObjectName("mutedText")
+        toolbar.addWidget(self.file_count)
+        root.addLayout(toolbar)
+
+        self.file_table = QTableWidget(0, 5)
+        self.file_table.setObjectName("mediaTable")
+        self.file_table.setHorizontalHeaderLabels(["FICHIER", "DURÉE", "RÉSOLUTION", "VIDÉO", "AUDIO"])
+        self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.file_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.file_table.setAlternatingRowColors(True)
+        self.file_table.setShowGrid(False)
+        self.file_table.verticalHeader().setVisible(False)
+        self.file_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        for col in range(1, 5):
+            self.file_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        self.file_table.setMinimumHeight(145)
+        self.file_table.setMaximumHeight(235)
+        root.addWidget(self.file_table)
+
+        self.settings_tabs = QTabWidget()
+        self.settings_tabs.setObjectName("settingsTabs")
+        self.settings_tabs.setDocumentMode(True)
+        root.addWidget(self.settings_tabs, 1)
+
+        def make_page():
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            body = QWidget()
+            layout = QVBoxLayout(body)
+            layout.setContentsMargins(16, 16, 16, 16)
+            layout.setSpacing(14)
+            scroll.setWidget(body)
+            return scroll, layout
+
+        # Destination et format
+        scroll, layout = make_page()
+        output_box = QGroupBox("Destination")
+        output_form = QFormLayout(output_box)
+        output_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.output = QLineEdit(str(Path.home() / "Videos" / "converted"))
+        outrow = QHBoxLayout()
+        outrow.setContentsMargins(0, 0, 0, 0)
+        outrow.addWidget(self.output, 1)
+        browse = QPushButton("Parcourir…")
+        browse.clicked.connect(self.pick_output)
+        outrow.addWidget(browse)
+        output_form.addRow("Dossier de sortie", outrow)
+        self.container = QComboBox()
+        self.container.addItems(["mp4", "mkv", "mov", "webm", "avi", "m4v"])
+        output_form.addRow("Conteneur", self.container)
+        layout.addWidget(output_box)
+
+        codec_box = QGroupBox("Encodage")
+        codec_form = QFormLayout(codec_box)
+        codec_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.vcodec = QComboBox()
+        self.vcodec.addItems(["auto", "libx264", "libx265", "libsvtav1", "mpeg4", "copy", "h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv", "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf"])
+        codec_form.addRow("Codec vidéo", self.vcodec)
+        self.acodec = QComboBox()
+        self.acodec.addItems(["aac", "libopus", "libmp3lame", "flac", "ac3", "copy", "pcm_s16le"])
+        codec_form.addRow("Codec audio", self.acodec)
+        self.preset = QComboBox()
+        self.preset.addItems(["", "ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "p1", "p2", "p3", "p4", "p5", "p6", "p7"])
+        codec_form.addRow("Preset", self.preset)
+        layout.addWidget(codec_box)
+        layout.addStretch(1)
+        self.settings_tabs.addTab(scroll, "Sortie & codecs")
+
+        # Réglages vidéo
+        scroll, layout = make_page()
+        quality_box = QGroupBox("Qualité et débit")
+        qform = QFormLayout(quality_box)
+        qform.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.qmode = QComboBox()
+        self.qmode.addItems(["-crf", "-cq", "-global_quality"])
+        qform.addRow("Mode de qualité", self.qmode)
+        self.quality = QSpinBox()
+        self.quality.setRange(0, 63)
+        self.quality.setValue(23)
+        qform.addRow("Valeur", self.quality)
+        self.bitrate = QLineEdit()
+        self.bitrate.setPlaceholderText("Ex. 5000k — facultatif")
+        qform.addRow("Débit vidéo cible", self.bitrate)
+        layout.addWidget(quality_box)
+
+        geometry_box = QGroupBox("Dimensions et cadence")
+        gform = QFormLayout(geometry_box)
+        gform.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        dims = QHBoxLayout()
+        self.width = QSpinBox()
+        self.width.setRange(0, 16384)
+        self.width.setSpecialValueText("Source")
+        self.height = QSpinBox()
+        self.height.setRange(0, 16384)
+        self.height.setSpecialValueText("Source")
+        dims.addWidget(QLabel("Largeur"))
+        dims.addWidget(self.width)
+        dims.addSpacing(12)
+        dims.addWidget(QLabel("Hauteur"))
+        dims.addWidget(self.height)
+        gform.addRow("Résolution", dims)
+        self.fps = QLineEdit()
+        self.fps.setPlaceholderText("Source")
+        gform.addRow("Images par seconde", self.fps)
+        self.pix = QComboBox()
+        self.pix.addItems(["", "yuv420p", "yuv422p", "yuv444p", "yuv420p10le", "yuv422p10le", "yuv444p10le"])
+        gform.addRow("Format de pixels", self.pix)
+        layout.addWidget(geometry_box)
+
+        filter_box = QGroupBox("Filtres vidéo")
+        ff = QFormLayout(filter_box)
+        ff.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.crop = QLineEdit()
+        self.crop.setPlaceholderText("w:h:x:y — vide = désactivé")
+        ff.addRow("Recadrage", self.crop)
+        self.rotate = QComboBox()
+        self.rotate.addItems(["Aucune", "90", "180", "270"])
+        ff.addRow("Rotation", self.rotate)
+        self.deinterlace = QCheckBox("Activer YADIF")
+        ff.addRow("Désentrelacement", self.deinterlace)
+        self.grayscale = QCheckBox("Convertir en niveaux de gris")
+        ff.addRow("Couleur", self.grayscale)
+        self.denoise = QComboBox()
+        self.denoise.addItems(["Aucun", "1.0:1.0:3:3", "2.0:1.5:6:6", "3.0:2.0:8:8"])
+        ff.addRow("Réduction du bruit", self.denoise)
+        self.sharpen = QComboBox()
+        self.sharpen.addItems(["Aucun", "5:5:0.5:5:5:0.0", "7:7:1.0:7:7:0.0"])
+        ff.addRow("Netteté", self.sharpen)
+        layout.addWidget(filter_box)
+        color_box = QGroupBox("HDR et colorimétrie")
+        cf = QFormLayout(color_box)
+        self.hdr_mode = QComboBox()
+        self.hdr_mode.addItem("Conserver la source", "preserve")
         self.hdr_mode.addItem("HDR10 vers SDR Rec.709 (tone mapping)", "tonemap_sdr")
-        self.hdr_mode.addItem("Étiqueter la sortie SDR Rec.709", "tag_sdr")
-        self.hdr_mode.addItem("Étiqueter la sortie HDR10 / BT.2020", "tag_hdr10")
-        self.hdr_mode.setToolTip("Le tone mapping HDR10→SDR utilise zscale et tonemap. Les modes d’étiquetage ne convertissent pas les pixels : ils modifient seulement les métadonnées couleur.")
-        colorform.addRow("Traitement couleur", self.hdr_mode)
-        form.addRow(colorbox)
-        self.keep_sub=QCheckBox("Conserver les sous-titres"); self.keep_sub.setChecked(True); form.addRow("",self.keep_sub)
-        self.metadata=QCheckBox("Conserver les métadonnées"); self.metadata.setChecked(True); form.addRow("",self.metadata)
-        settings_tabs.addTab(left,"Sortie & vidéo")
-        right=QWidget(); rl=QVBoxLayout(right); rl.setSpacing(12)
-        advanced=QGroupBox("Paramètres FFmpeg avancés"); av=QVBoxLayout(advanced)
-        self.extra=QTextEdit(); self.extra.setPlaceholderText("Arguments FFmpeg supplémentaires, sans saisir -i ni le fichier de sortie.\nEx. -vf yadif -movflags +faststart -threads 8"); self.extra.setMaximumHeight(110); av.addWidget(self.extra)
-        rl.addWidget(advanced)
-        streams=QGroupBox("Mappage des flux (optionnel)"); sf=QFormLayout(streams)
-        self.vmap=QLineEdit(); self.vmap.setPlaceholderText("0:v? (défaut)"); sf.addRow("Map vidéo",self.vmap)
-        self.amap=QLineEdit(); self.amap.setPlaceholderText("0:a? (défaut)"); sf.addRow("Map audio",self.amap)
-        self.smap=QLineEdit(); self.smap.setPlaceholderText("0:s? si renseigné"); sf.addRow("Map sous-titres",self.smap)
-        rl.addWidget(streams)
-        trackbox=QGroupBox("Pistes audio et sous-titres")
-        tl=QVBoxLayout(trackbox)
-        self.track_table=QTableWidget(0,5)
-        self.track_table.setHorizontalHeaderLabels(["Inclure","Type","Flux","Langue","Codec"])
-        self.track_table.horizontalHeader().setStretchLastSection(True)
-        self.track_table.setWordWrap(True); self.track_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.track_table.setMaximumHeight(190)
+        self.hdr_mode.addItem("Étiqueter SDR Rec.709", "tag_sdr")
+        self.hdr_mode.addItem("Étiqueter HDR10 / BT.2020", "tag_hdr10")
+        cf.addRow("Traitement couleur", self.hdr_mode)
+        layout.addWidget(color_box)
+        layout.addStretch(1)
+        self.settings_tabs.addTab(scroll, "Vidéo & image")
+
+        # Audio et sous-titres
+        scroll, layout = make_page()
+        audio_box = QGroupBox("Audio")
+        af = QFormLayout(audio_box)
+        self.abitrate = QLineEdit("192k")
+        af.addRow("Débit audio", self.abitrate)
+        self.keep_sub = QCheckBox("Conserver les sous-titres")
+        self.keep_sub.setChecked(True)
+        af.addRow("Sous-titres", self.keep_sub)
+        self.metadata = QCheckBox("Conserver les métadonnées")
+        self.metadata.setChecked(True)
+        af.addRow("Métadonnées", self.metadata)
+        layout.addWidget(audio_box)
+
+        tracks_box = QGroupBox("Pistes détectées")
+        tracks_layout = QVBoxLayout(tracks_box)
+        self.track_table = QTableWidget(0, 5)
+        self.track_table.setHorizontalHeaderLabels(["INCLURE", "TYPE", "FLUX", "LANGUE", "CODEC"])
         self.track_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        tl.addWidget(self.track_table)
-        trackbuttons=QHBoxLayout()
-        self.preview_btn=QPushButton("Lire la piste sélectionnée")
+        self.track_table.setAlternatingRowColors(True)
+        self.track_table.setShowGrid(False)
+        self.track_table.verticalHeader().setVisible(False)
+        self.track_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.track_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.track_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.track_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.track_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
+        self.track_table.setMinimumHeight(105)
+        self.track_table.setMaximumHeight(180)
+        tracks_layout.addWidget(self.track_table)
+
+        listen = QHBoxLayout()
+        self.preview_btn = QPushButton("▶  Écouter la piste")
         self.preview_btn.clicked.connect(self.preview_audio)
-        self.pause_preview_btn=QPushButton("Pause")
+        self.pause_preview_btn = QPushButton("Pause")
         self.pause_preview_btn.clicked.connect(self.toggle_audio_pause)
-        self.stop_preview_btn=QPushButton("Arrêter")
+        self.stop_preview_btn = QPushButton("Arrêter")
         self.stop_preview_btn.clicked.connect(self.stop_preview)
-        trackbuttons.addWidget(self.preview_btn); trackbuttons.addWidget(self.pause_preview_btn); trackbuttons.addWidget(self.stop_preview_btn)
-        tl.addLayout(trackbuttons)
-        seekrow=QHBoxLayout()
-        self.audio_time=QLabel("00:00 / 00:00")
-        self.audio_slider=QSlider(Qt.Horizontal); self.audio_slider.setRange(0,0); self.audio_slider.setEnabled(False)
+        listen.addWidget(self.preview_btn)
+        listen.addWidget(self.pause_preview_btn)
+        listen.addWidget(self.stop_preview_btn)
+        listen.addStretch(1)
+        tracks_layout.addLayout(listen)
+        seek = QHBoxLayout()
+        self.audio_time = QLabel("00:00 / 00:00")
+        self.audio_slider = QSlider(Qt.Horizontal)
+        self.audio_slider.setRange(0, 0)
+        self.audio_slider.setEnabled(False)
         self.audio_slider.sliderPressed.connect(self._audio_slider_pressed)
         self.audio_slider.sliderReleased.connect(self._audio_slider_released)
         self.audio_slider.valueChanged.connect(self._audio_slider_changed)
-        seekrow.addWidget(self.audio_time); seekrow.addWidget(self.audio_slider,1); tl.addLayout(seekrow)
-        self.audio_status=QLabel("Aucune piste en écoute")
-        self.audio_status.setStyleSheet("color:#9bc9ff;")
-        tl.addWidget(self.audio_status)
-        self.subtitle_codec=QComboBox()
-        self.subtitle_codec.addItems(["copy","mov_text","srt","ass","webvtt"])
-        tl.addWidget(QLabel("Codec des sous-titres sélectionnés (copy recommandé)"))
-        tl.addWidget(self.subtitle_codec)
-        rl.addWidget(trackbox)
-        self.setting_help=QTextEdit(); self.setting_help.hide()
-        self.info=QTextEdit(); self.info.setReadOnly(True); self.info.setLineWrapMode(QTextEdit.WidgetWidth); self.info.setPlaceholderText("Sélectionne une vidéo puis clique sur Analyser pour afficher ses informations techniques."); rl.addWidget(self.info,1)
-        settings_tabs.addTab(right,"Pistes & avancé")
-        bottom=QHBoxLayout()
-        self.size_estimate=QLabel("Taille estimée : analyse une vidéo pour calculer.")
-        self.size_estimate.setStyleSheet("color:#9bc9ff;font-weight:600;")
-        self.start_btn=QPushButton("Ajouter à la file"); self.start_btn.clicked.connect(self.enqueue); self.start_btn.setStyleSheet("background:#245d91;font-weight:bold;padding:10px 20px;")
-        bottom.addWidget(self.size_estimate,1); bottom.addWidget(self.start_btn); l.addLayout(bottom)
-        for widget,tip in [
-            (self.vcodec,"Codec vidéo : algorithme de compression. H.264 est très compatible ; H.265 réduit souvent la taille ; AV1 peut être plus efficace mais plus lent."),
-            (self.acodec,"Codec audio : format de compression des pistes audio. AAC est très compatible ; Opus est efficace ; copy conserve le flux sans réencodage."),
-            (self.preset,"Preset : compromis vitesse/efficacité. Plus lent produit généralement un fichier plus petit à qualité comparable. N'affecte pas tous les encodeurs."),
-            (self.qmode,"Mode qualité : CRF pour x264/x265, CQ ou global_quality selon l'encodeur matériel. Valeur basse = meilleure qualité et fichier généralement plus gros."),
-            (self.quality,"Valeur de qualité : échelle dépendante du codec. Pour x264/x265, CRF 18 est élevé, 23 est courant, 28 plus compressé."),
-            (self.bitrate,"Débit vidéo cible. Exemple 5000k. Permet de calculer une taille théorique si le débit est respecté ; prioritaire pour la prévision."),
-            (self.abitrate,"Débit audio par piste encodée, par exemple 192k. En copie, ce réglage est ignoré."),
-            (self.width,"Largeur de sortie en pixels. 0 = conserver la dimension source ; l'image est mise à l'échelle en conservant ses proportions."),
-            (self.height,"Hauteur de sortie en pixels. 0 = conserver la dimension source ; l'image est mise à l'échelle en conservant ses proportions."),
-            (self.fps,"Images par seconde de sortie. Vide = cadence source. Une conversion de cadence peut supprimer ou dupliquer des images."),
-            (self.pix,"Format de pixels / sous-échantillonnage et profondeur couleur. yuv420p maximise la compatibilité ; formats 10 bits conservent plus de nuances si codec et lecteur le supportent."),
-            (self.extra,"Arguments FFmpeg libres. Réservé aux utilisateurs avancés : une option peut remplacer ou contredire les réglages graphiques."),
-            (self.container,"Conteneur : définit l'emballage du fichier, pas le codec. MP4 est très compatible ; MKV accepte davantage de pistes et de formats."),
-            (self.crop,"Recadrage au format largeur:hauteur:x:y. Les dimensions et coordonnées doivent être compatibles avec le format de pixels choisi."),
-            (self.rotate,"Rotation appliquée à l'image. Une rotation réencode la vidéo et peut modifier largeur et hauteur."),
-            (self.deinterlace,"YADIF reconstruit une image progressive à partir d'une source entrelacée. À éviter sur une source déjà progressive."),
-            (self.grayscale,"Supprime les informations de couleur. Le résultat est monochrome."),
-            (self.denoise,"Réduction du bruit vidéo. Un réglage trop fort efface les détails fins et les textures."),
-            (self.sharpen,"Accentuation des contours. Un réglage excessif crée des halos et renforce le bruit."),
-            (self.hdr_mode,"Gestion de la colorimétrie. Le tone mapping HDR10 convertit les pixels vers SDR ; les modes d'étiquetage changent uniquement les métadonnées."),
-            (self.keep_sub,"Inclut les pistes de sous-titres détectées, sauf sélection manuelle contraire."),
-            (self.metadata,"Copie les métadonnées globales de la source vers le fichier de sortie."),
-            (self.vmap,"Expression FFmpeg -map vidéo personnalisée. Si renseignée, elle remplace le mapping vidéo automatique."),
-            (self.amap,"Expression FFmpeg -map audio personnalisée. Si renseignée, elle remplace le mapping audio automatique."),
-            (self.smap,"Expression FFmpeg -map sous-titres personnalisée. Si renseignée, elle remplace le mapping automatique."),
-            (self.subtitle_codec,"Codec de sortie des sous-titres. Copy conserve le flux ; mov_text est généralement adapté aux sous-titres texte en MP4.")]:
+        seek.addWidget(self.audio_time)
+        seek.addWidget(self.audio_slider, 1)
+        tracks_layout.addLayout(seek)
+        self.audio_status = QLabel("Aucune piste en écoute")
+        self.audio_status.setObjectName("mutedText")
+        tracks_layout.addWidget(self.audio_status)
+        self.subtitle_codec = QComboBox()
+        self.subtitle_codec.addItems(["copy", "mov_text", "srt", "ass", "webvtt"])
+        tracks_layout.addWidget(QLabel("Codec des sous-titres"))
+        tracks_layout.addWidget(self.subtitle_codec)
+        layout.addWidget(tracks_box)
+        self.info = QTextEdit()
+        self.info.setReadOnly(True)
+        self.info.setPlaceholderText("Les informations techniques du média analysé apparaîtront ici.")
+        self.info.setMaximumHeight(150)
+        layout.addWidget(self.info)
+        layout.addStretch(1)
+        self.settings_tabs.addTab(scroll, "Audio & sous-titres")
+
+        # Réglages avancés
+        scroll, layout = make_page()
+        map_box = QGroupBox("Mappage manuel des flux")
+        mf = QFormLayout(map_box)
+        self.vmap = QLineEdit()
+        self.vmap.setPlaceholderText("0:v? — automatique")
+        mf.addRow("Map vidéo", self.vmap)
+        self.amap = QLineEdit()
+        self.amap.setPlaceholderText("0:a? — automatique")
+        mf.addRow("Map audio", self.amap)
+        self.smap = QLineEdit()
+        self.smap.setPlaceholderText("0:s? — automatique")
+        mf.addRow("Map sous-titres", self.smap)
+        layout.addWidget(map_box)
+        advanced_box = QGroupBox("Arguments FFmpeg")
+        advanced_layout = QVBoxLayout(advanced_box)
+        self.extra = QTextEdit()
+        self.extra.setPlaceholderText("Arguments supplémentaires, sans -i ni fichier de sortie. Exemple : -movflags +faststart -threads 8")
+        self.extra.setMinimumHeight(100)
+        self.extra.setMaximumHeight(170)
+        advanced_layout.addWidget(self.extra)
+        layout.addWidget(advanced_box)
+        layout.addStretch(1)
+        self.settings_tabs.addTab(scroll, "Avancé")
+
+        footer = QHBoxLayout()
+        self.size_estimate = QLabel("Taille estimée : analyse un média pour calculer.")
+        self.size_estimate.setObjectName("estimateLabel")
+        footer.addWidget(self.size_estimate, 1)
+        self.start_btn = QPushButton("Ajouter à la file  →")
+        self.start_btn.setObjectName("primaryButton")
+        self.start_btn.clicked.connect(self.enqueue)
+        footer.addWidget(self.start_btn)
+        root.addLayout(footer)
+
+        tips = [
+            (self.vcodec, "Codec vidéo : H.264 est très compatible ; H.265 et AV1 peuvent réduire la taille, avec un coût de calcul plus élevé."),
+            (self.acodec, "Codec audio : AAC est très compatible ; Opus est efficace ; copy conserve le flux audio sans réencodage."),
+            (self.preset, "Preset : compromis entre vitesse et efficacité. Plus lent signifie généralement un fichier plus petit à qualité comparable."),
+            (self.qmode, "Mode de qualité : CRF pour x264/x265, CQ ou global_quality selon l’encodeur matériel."),
+            (self.quality, "Valeur de qualité dépendante du codec. Pour x264/x265, 18 est élevé, 23 courant, 28 plus compressé."),
+            (self.bitrate, "Débit vidéo cible. Un débit fixe permet une estimation théorique de la taille finale."),
+            (self.abitrate, "Débit audio par piste encodée. Ignoré lorsque le codec audio est réglé sur copy."),
+            (self.width, "Largeur de sortie en pixels. Source conserve la dimension originale."),
+            (self.height, "Hauteur de sortie en pixels. Source conserve la dimension originale."),
+            (self.fps, "Cadence de sortie. Vide = cadence source."),
+            (self.pix, "Format de pixels et profondeur couleur. yuv420p maximise généralement la compatibilité."),
+            (self.extra, "Arguments FFmpeg avancés. Ils peuvent remplacer ou contredire les réglages graphiques."),
+            (self.container, "Conteneur : emballage du fichier. Il ne détermine pas à lui seul les codecs."),
+            (self.crop, "Recadrage au format largeur:hauteur:x:y."),
+            (self.rotate, "Rotation appliquée à l’image."),
+            (self.deinterlace, "YADIF désentrelace une vidéo entrelacée."),
+            (self.grayscale, "Supprime les informations de couleur."),
+            (self.denoise, "Réduction du bruit. Une valeur excessive efface les détails."),
+            (self.sharpen, "Accentuation des contours. Une valeur excessive crée des halos."),
+            (self.hdr_mode, "Le tone mapping convertit les pixels HDR10 vers SDR ; les modes d’étiquetage modifient seulement les métadonnées."),
+            (self.keep_sub, "Inclut les sous-titres sélectionnés."),
+            (self.metadata, "Copie les métadonnées globales de la source."),
+            (self.vmap, "Expression FFmpeg -map vidéo personnalisée."),
+            (self.amap, "Expression FFmpeg -map audio personnalisée."),
+            (self.smap, "Expression FFmpeg -map sous-titres personnalisée."),
+            (self.subtitle_codec, "Codec de sortie des sous-titres.")
+        ]
+        for widget, tip in tips:
             widget.setToolTip(tip)
             widget.installEventFilter(self)
-        for widget in (self.keep_sub,self.metadata,self.crop,self.rotate,self.deinterlace,self.grayscale,self.denoise,self.sharpen,self.hdr_mode,self.vmap,self.amap,self.smap,self.subtitle_codec):
-            widget.installEventFilter(self)
-        self.track_table.itemChanged.connect(lambda *_: self.update_size_estimate())
-        self.bitrate.textChanged.connect(self.update_size_estimate)
-        self.abitrate.textChanged.connect(self.update_size_estimate)
-        self.quality.valueChanged.connect(self.update_size_estimate)
-        self.vcodec.currentTextChanged.connect(self.update_size_estimate)
-        self.acodec.currentTextChanged.connect(self.update_size_estimate)
-        self.container.currentTextChanged.connect(self.update_size_estimate)
-        scroll.setWidget(content); outer.addWidget(scroll)
-        return w
+        return page
 
     def _queue_tab(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        row=QHBoxLayout()
-        self.run_btn=QPushButton("Démarrer la file"); self.run_btn.clicked.connect(self.start_queue)
-        self.cancel_btn=QPushButton("Annuler la tâche"); self.cancel_btn.clicked.connect(self.cancel_current); self.cancel_btn.setEnabled(False)
-        self.clearq_btn=QPushButton("Effacer les terminées"); self.clearq_btn.clicked.connect(self.clear_completed)
-        row.addWidget(self.run_btn); row.addWidget(self.cancel_btn); row.addWidget(self.clearq_btn); row.addStretch(); l.addLayout(row)
-        self.queue_table=QTableWidget(0,5); self.queue_table.setHorizontalHeaderLabels(["Entrée","Sortie","État","Progression","Message"]); self.queue_table.horizontalHeader().setStretchLastSection(True); self.queue_table.setWordWrap(True); self.queue_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); l.addWidget(self.queue_table,2)
-        self.progress=QProgressBar(); self.progress.setRange(0,100); l.addWidget(self.progress)
-        self.log=QTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(190); l.addWidget(self.log)
-        return w
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(14)
+        title = QLabel("File de traitement")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Surveille les conversions, leur progression et les éventuels messages FFmpeg.")
+        subtitle.setObjectName("mutedText")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        actions = QHBoxLayout()
+        self.run_btn = QPushButton("▶  Démarrer la file")
+        self.run_btn.setObjectName("primaryButton")
+        self.run_btn.clicked.connect(self.start_queue)
+        self.cancel_btn = QPushButton("Annuler la tâche")
+        self.cancel_btn.clicked.connect(self.cancel_current)
+        self.cancel_btn.setEnabled(False)
+        self.clearq_btn = QPushButton("Effacer les terminées")
+        self.clearq_btn.clicked.connect(self.clear_completed)
+        actions.addWidget(self.run_btn)
+        actions.addWidget(self.cancel_btn)
+        actions.addWidget(self.clearq_btn)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+        self.queue_table = QTableWidget(0, 5)
+        self.queue_table.setHorizontalHeaderLabels(["ENTRÉE", "SORTIE", "ÉTAT", "PROGRESSION", "MESSAGE"])
+        self.queue_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.queue_table.setAlternatingRowColors(True)
+        self.queue_table.setShowGrid(False)
+        self.queue_table.verticalHeader().setVisible(False)
+        self.queue_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.queue_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.queue_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.queue_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.queue_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
+        layout.addWidget(self.queue_table, 1)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        layout.addWidget(self.progress)
+        log_title = QLabel("Journal FFmpeg")
+        log_title.setObjectName("sectionTitle")
+        layout.addWidget(log_title)
+        self.log = QTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumHeight(170)
+        layout.addWidget(self.log)
+        return page
 
     def _profiles_tab(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(QLabel("Profils de conversion — enregistrement des réglages actuels ou chargement d'un profil JSON."))
-        row=QHBoxLayout(); self.profile_name=QLineEdit("Mon profil"); row.addWidget(self.profile_name)
-        save=QPushButton("Enregistrer le profil"); save.clicked.connect(self.save_profile); load=QPushButton("Charger un profil"); load.clicked.connect(self.load_profile)
-        row.addWidget(save); row.addWidget(load); l.addLayout(row)
-        self.profile_list=QTableWidget(0,2); self.profile_list.setHorizontalHeaderLabels(["Profil","Fichier"]); self.profile_list.horizontalHeader().setStretchLastSection(True); self.profile_list.setWordWrap(True); self.profile_list.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); l.addWidget(self.profile_list)
-        self.refresh_profiles(); return w
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
+        title = QLabel("Profils de conversion")
+        title.setObjectName("pageTitle")
+        layout.addWidget(title)
+        desc = QLabel("Enregistre une configuration complète et réutilise-la sur tes prochains médias.")
+        desc.setObjectName("mutedText")
+        layout.addWidget(desc)
+        row = QHBoxLayout()
+        self.profile_name = QLineEdit("Mon profil")
+        self.profile_name.setPlaceholderText("Nom du profil")
+        row.addWidget(self.profile_name, 1)
+        save = QPushButton("Enregistrer le profil")
+        save.setObjectName("primaryButton")
+        save.clicked.connect(self.save_profile)
+        load = QPushButton("Charger le profil")
+        load.clicked.connect(self.load_profile)
+        row.addWidget(save)
+        row.addWidget(load)
+        layout.addLayout(row)
+        self.profile_list = QTableWidget(0, 2)
+        self.profile_list.setHorizontalHeaderLabels(["PROFIL", "EMPLACEMENT"])
+        self.profile_list.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.profile_list.setAlternatingRowColors(True)
+        self.profile_list.setShowGrid(False)
+        self.profile_list.verticalHeader().setVisible(False)
+        self.profile_list.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.profile_list.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        layout.addWidget(self.profile_list, 1)
+        self.refresh_profiles()
+        return page
 
     def _settings_tab(self):
-        w=QWidget(); l=QVBoxLayout(w); form=QFormLayout()
-        self.ffmpeg_path=QLineEdit(self.settings.get("ffmpeg","")); self.ffprobe_path=QLineEdit(self.settings.get("ffprobe",""))
-        for edit,kind in [(self.ffmpeg_path,"ffmpeg"),(self.ffprobe_path,"ffprobe")]:
-            row=QHBoxLayout(); row.addWidget(edit); b=QPushButton("Parcourir"); b.clicked.connect(lambda _,e=edit,k=kind:self.pick_binary(e,k)); row.addWidget(b)
-            form.addRow(kind.upper(),row)
-        l.addLayout(form)
-        buttons=QHBoxLayout(); save=QPushButton("Enregistrer"); save.clicked.connect(self.save_settings); test=QPushButton("Tester / détecter"); test.clicked.connect(self.refresh_engine); buttons.addWidget(save); buttons.addWidget(test); l.addLayout(buttons)
-        self.hw_info=QTextEdit(); self.hw_info.setReadOnly(True); l.addWidget(self.hw_info)
-        l.addWidget(QLabel("FFmpeg doit être installé séparément. Les encodeurs matériels disponibles dépendent du pilote, du GPU et de la compilation FFmpeg."))
-        return w
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
+        title = QLabel("Moteurs et paramètres")
+        title.setObjectName("pageTitle")
+        layout.addWidget(title)
+        desc = QLabel("Configure les exécutables FFmpeg et FFprobe utilisés par l’application.")
+        desc.setObjectName("mutedText")
+        layout.addWidget(desc)
+        box = QGroupBox("Chemins des exécutables")
+        form = QFormLayout(box)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.ffmpeg_path = QLineEdit(self.settings.get("ffmpeg", ""))
+        self.ffprobe_path = QLineEdit(self.settings.get("ffprobe", ""))
+        for edit, kind in [(self.ffmpeg_path, "ffmpeg"), (self.ffprobe_path, "ffprobe")]:
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.addWidget(edit, 1)
+            browse = QPushButton("Parcourir…")
+            browse.clicked.connect(lambda _, e=edit, k=kind: self.pick_binary(e, k))
+            row.addWidget(browse)
+            form.addRow(kind.upper(), row)
+        layout.addWidget(box)
+        actions = QHBoxLayout()
+        save = QPushButton("Enregistrer")
+        save.setObjectName("primaryButton")
+        save.clicked.connect(self.save_settings)
+        test = QPushButton("Tester les moteurs")
+        test.clicked.connect(self.refresh_engine)
+        actions.addWidget(save)
+        actions.addWidget(test)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+        hardware_box = QGroupBox("Détection des capacités")
+        hardware_layout = QVBoxLayout(hardware_box)
+        self.hw_info = QTextEdit()
+        self.hw_info.setReadOnly(True)
+        self.hw_info.setMinimumHeight(180)
+        hardware_layout.addWidget(self.hw_info)
+        layout.addWidget(hardware_box, 1)
+        note = QLabel("Les encodeurs matériels disponibles dépendent du GPU, des pilotes et de la compilation FFmpeg.")
+        note.setObjectName("mutedText")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        return page
 
     def _about_tab(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        about=QLabel("<h2>Transcode Studio 3.0</h2><p>Interface graphique PySide6 pilotant FFmpeg / FFprobe.</p><p>Les réglages essentiels sont regroupés dans Conversion. Les outils de montage et d’analyse sont disponibles dans Studio vidéo.</p><p>Les formats et encodeurs disponibles dépendent de la version de FFmpeg installée.</p><p>Astuce : utilise <code>copy</code> pour remuxer sans réencoder, sous réserve de compatibilité du conteneur.</p>")
-        about.setWordWrap(True); about.setTextFormat(Qt.RichText); l.addWidget(about)
-        return w
-
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(12)
+        title = QLabel("Transcode Studio")
+        title.setObjectName("pageTitle")
+        layout.addWidget(title)
+        subtitle = QLabel("Un atelier de conversion et d’analyse multimédia piloté par FFmpeg.")
+        subtitle.setObjectName("mutedText")
+        layout.addWidget(subtitle)
+        cards = QGridLayout()
+        cards.setSpacing(12)
+        for name, description in [
+            ("CONVERSION", "Encodage, remuxage, codecs, qualité, débit et gestion des flux."),
+            ("STUDIO VIDÉO", "Lecture, découpe, assemblage, extraction et analyse."),
+            ("FILE D’ATTENTE", "Traitement séquentiel, suivi de progression et journal FFmpeg."),
+            ("PROFILS", "Enregistrement et réutilisation des réglages de conversion.")
+        ]:
+            card = QGroupBox(name)
+            box = QVBoxLayout(card)
+            label = QLabel(description)
+            label.setWordWrap(True)
+            label.setObjectName("mutedText")
+            box.addWidget(label)
+            cards.addWidget(card, cards.count() // 2, cards.count() % 2)
+        layout.addLayout(cards)
+        layout.addStretch(1)
+        note = QLabel("Les formats et encodeurs disponibles dépendent de la version de FFmpeg installée. Le mode copy remuxe les flux sans les réencoder, sous réserve de compatibilité du conteneur.")
+        note.setObjectName("mutedText")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        return page
     def eventFilter(self, obj, event):
         if event.type() in (QEvent.Enter, QEvent.FocusIn):
             tip=obj.toolTip().strip() if hasattr(obj,"toolTip") else ""
