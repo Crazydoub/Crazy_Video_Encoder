@@ -3,7 +3,7 @@ import json, os, subprocess, tempfile, time, re
 from pathlib import Path
 from PySide6.QtCore import Qt, QUrl, QThread, Signal
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QPushButton,QLineEdit,
-    QFileDialog,QTableWidget,QTableWidgetItem,QSpinBox,QDoubleSpinBox,QComboBox,QMessageBox,QTextEdit,QGroupBox,QInputDialog,QSlider)
+    QFileDialog,QTableWidget,QTableWidgetItem,QSpinBox,QDoubleSpinBox,QComboBox,QMessageBox,QTextEdit,QGroupBox,QInputDialog,QSlider,QScrollArea,QGridLayout)
 try:
     from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
     from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -50,34 +50,42 @@ class SegmentWorker(QThread):
 class StudioTab(QWidget):
     def __init__(self, ffmpeg_getter, ffprobe_getter, parent=None):
         super().__init__(parent); self.ffmpeg_getter=ffmpeg_getter; self.ffprobe_getter=ffprobe_getter; self.source=''; self.worker=None; self.player=None; self.audio=None; self.duration=0.0; self.fps=25.0; self._slider_sync=False
-        root=QVBoxLayout(self); top=QHBoxLayout(); self.path=QLineEdit(); self.path.setReadOnly(True); b=QPushButton('Ouvrir une vidéo'); b.clicked.connect(self.open_video); top.addWidget(self.path,1); top.addWidget(b); root.addLayout(top)
+        root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0)
+        scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        content=QWidget(); layout=QVBoxLayout(content); layout.setContentsMargins(14,14,14,14); layout.setSpacing(12)
+        top=QHBoxLayout(); self.path=QLineEdit(); self.path.setReadOnly(True); self.path.setPlaceholderText('Aucune vidéo ouverte')
+        b=QPushButton('Ouvrir une vidéo'); b.clicked.connect(self.open_video); top.addWidget(self.path,1); top.addWidget(b); layout.addLayout(top)
+        root.addWidget(scroll); scroll.setWidget(content)
         if MULTIMEDIA:
-            self.video=QVideoWidget(); self.video.setMinimumHeight(300); root.addWidget(self.video,3)
+            self.video=QVideoWidget(); self.video.setMinimumHeight(300); self.video.setSizePolicy(self.video.sizePolicy().horizontalPolicy(), self.video.sizePolicy().verticalPolicy()); layout.addWidget(self.video,3)
             self.player=QMediaPlayer(self); self.audio=QAudioOutput(self); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video)
             controls=QHBoxLayout()
             for label,fn in [('Lecture',self.play),('Pause',lambda:self.player.pause()),('Arrêt',lambda:self.player.stop()),('Image précédente',lambda:self.seek_frame(-1)),('Image suivante',lambda:self.seek_frame(1))]:
                 x=QPushButton(label); x.clicked.connect(fn); controls.addWidget(x)
-            self.position=QSpinBox(); self.position.setRange(0,99999999); self.position.setSuffix(' ms'); self.position.valueChanged.connect(self.seek); controls.addWidget(self.position); root.addLayout(controls)
+            self.position=QSpinBox(); self.position.setRange(0,99999999); self.position.setSuffix(' ms'); self.position.valueChanged.connect(self.seek); controls.addWidget(self.position); layout.addLayout(controls)
             self.player.positionChanged.connect(self._position_changed)
-            self.timeline=QSlider(Qt.Horizontal); self.timeline.setRange(0,10000); self.timeline.sliderMoved.connect(self._slider_seek); root.addWidget(self.timeline)
-            self.time_label=QLabel('00:00:00.000 / 00:00:00.000'); root.addWidget(self.time_label)
+            self.timeline=QSlider(Qt.Horizontal); self.timeline.setRange(0,10000); self.timeline.sliderMoved.connect(self._slider_seek); layout.addWidget(self.timeline)
+            self.time_label=QLabel('00:00:00.000 / 00:00:00.000'); self.time_label.setAlignment(Qt.AlignCenter); layout.addWidget(self.time_label)
         else:
-            root.addWidget(QLabel('Qt Multimedia indisponible : installe une version complète de PySide6 pour activer le lecteur intégré.'))
-        box=QGroupBox('Découpe multi-segments'); form=QHBoxLayout(box)
+            layout.addWidget(QLabel('Qt Multimedia indisponible : installe une version complète de PySide6 pour activer le lecteur intégré.'))
+        box=QGroupBox('Découpe multi-segments'); form=QGridLayout(box); form.setHorizontalSpacing(10); form.setVerticalSpacing(9)
         self.start=QDoubleSpinBox(); self.start.setRange(0,999999); self.start.setDecimals(3); self.start.setSuffix(' s')
         self.end=QDoubleSpinBox(); self.end.setRange(0,999999); self.end.setDecimals(3); self.end.setSuffix(' s'); self.end.setValue(10)
-        for label,w in [('Début',self.start),('Fin',self.end)]: form.addWidget(QLabel(label)); form.addWidget(w)
-        for label,fn in [('Début = position',self.mark_in),('Fin = position',self.mark_out),('Ajouter segment',self.add_segment),('Supprimer',self.remove_segment),('Exporter segments',self.export_segments)]:
-            x=QPushButton(label); x.clicked.connect(fn); form.addWidget(x)
-        root.addWidget(box)
-        self.cut_mode=QComboBox(); self.cut_mode.addItems(['Rapide — sans réencodage, précision image clé','Précise — réencodage H.264/AAC'])
-        form.addWidget(self.cut_mode)
-        self.segments=QTableWidget(0,3); self.segments.setHorizontalHeaderLabels(['#','Début (s)','Fin (s)']); self.segments.horizontalHeader().setStretchLastSection(True); root.addWidget(self.segments,1)
-        tools=QGroupBox('Outils d’analyse et de contrôle'); tl=QHBoxLayout(tools)
-        for label,fn in [('Détecter scènes → segments',self.detect_scenes),('Créer vignettes',self.thumbnails),('Extraire audio',self.extract_audio),('Extraire sous-titres',self.extract_subtitles),('Assembler des vidéos',self.join_videos),('Vérifier fichier',self.verify_file),('Comparer qualité',self.compare_quality),('Informations détaillées',self.media_info),('Aperçu encodé 10 s',self.encoded_preview)]:
-            x=QPushButton(label); x.clicked.connect(fn); tl.addWidget(x)
-        root.addWidget(tools)
-        self.log=QTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(115); root.addWidget(self.log)
+        for col,(label,widget) in enumerate([('Début',self.start),('Fin',self.end)]):
+            form.addWidget(QLabel(label),0,col*2); form.addWidget(widget,0,col*2+1)
+        actions=[('Début = position',self.mark_in),('Fin = position',self.mark_out),('Ajouter segment',self.add_segment),('Supprimer',self.remove_segment),('Exporter les segments',self.export_segments)]
+        for col,(label,fn) in enumerate(actions):
+            x=QPushButton(label); x.clicked.connect(fn); form.addWidget(x,1,col)
+        self.cut_mode=QComboBox(); self.cut_mode.addItems(['Rapide — sans réencodage (précision image clé)','Précise — réencodage H.264/AAC'])
+        form.addWidget(QLabel('Mode de découpe'),2,0); form.addWidget(self.cut_mode,2,1,1,4)
+        layout.addWidget(box)
+        self.segments=QTableWidget(0,3); self.segments.setHorizontalHeaderLabels(['#','Début (s)','Fin (s)']); self.segments.horizontalHeader().setStretchLastSection(True); self.segments.setMinimumHeight(150); layout.addWidget(self.segments,1)
+        tools=QGroupBox('Outils d’analyse et de contrôle'); tl=QGridLayout(tools); tl.setHorizontalSpacing(9); tl.setVerticalSpacing(9)
+        tool_items=[('Détecter les scènes',self.detect_scenes),('Créer des vignettes',self.thumbnails),('Extraire audio',self.extract_audio),('Extraire sous-titres',self.extract_subtitles),('Assembler des vidéos',self.join_videos),('Vérifier le fichier',self.verify_file),('Comparer la qualité',self.compare_quality),('Informations détaillées',self.media_info),('Aperçu encodé 10 s',self.encoded_preview)]
+        for i,(label,fn) in enumerate(tool_items):
+            x=QPushButton(label); x.clicked.connect(fn); x.setMinimumWidth(150); x.setSizePolicy(x.sizePolicy().horizontalPolicy(),x.sizePolicy().verticalPolicy()); tl.addWidget(x,i//3,i%3)
+        layout.addWidget(tools)
+        self.log=QTextEdit(); self.log.setReadOnly(True); self.log.setPlaceholderText('Journal des opérations du Studio vidéo'); self.log.setMinimumHeight(110); layout.addWidget(self.log)
         self.setToolTip('Lecteur intégré, découpe multi-segments et outils FFmpeg complémentaires.')
     def _position_changed(self, value):
         self.position.blockSignals(True); self.position.setValue(value); self.position.blockSignals(False)
