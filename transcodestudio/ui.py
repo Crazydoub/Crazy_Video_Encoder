@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, QUrl, QTimer, QEvent
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QFileDialog, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox,
     QCheckBox, QTabWidget, QTableWidget, QTableWidgetItem, QProgressBar, QTextEdit,
-    QMessageBox, QGroupBox, QFormLayout, QSplitter, QAbstractItemView, QInputDialog, QSlider, QScrollArea, QHeaderView)
+    QMessageBox, QGroupBox, QFormLayout, QSplitter, QAbstractItemView, QInputDialog, QSlider, QScrollArea, QHeaderView, QFrame)
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from .engine import probe, encoders, hardware, find_binary
 from .worker import EncodeWorker
@@ -13,6 +13,18 @@ from .studio import StudioTab
 APP_STYLE = """
 QWidget { background:#0b1119; color:#e8eef6; font-family:"Segoe UI"; font-size:10pt; }
 QMainWindow { background:#0b1119; }
+QWidget#appSidebar { background:#0a131d; border-right:1px solid #203448; }
+QLabel#brandMark { background:#0879bd; color:white; border-radius:12px; font-size:17pt; font-weight:900; }
+QLabel#sideBrand { color:#f1f6fc; font-size:15pt; font-weight:850; letter-spacing:1px; }
+QLabel#sideTagline { color:#66839b; font-size:8pt; font-weight:700; letter-spacing:1.2px; }
+QLabel#sideCaption { color:#60768b; font-size:8pt; font-weight:800; letter-spacing:1px; padding:4px 2px; }
+QFrame#sideRule { color:#203448; }
+QWidget#workspaceContent { background:#0d1722; }
+QLabel#workspaceTitle { color:#f1f6fc; font-size:19pt; font-weight:800; }
+QLabel#workspaceSubtitle { color:#8095a9; font-size:9pt; }
+QPushButton#navButton { text-align:left; background:transparent; color:#91a5b8; border:1px solid transparent; border-radius:8px; padding:12px 10px; min-height:28px; font-weight:650; }
+QPushButton#navButton:hover { background:#132638; color:#e7f2fc; }
+QPushButton#navButton:checked { background:#153b57; color:#f4f9ff; border:1px solid #245675; }
 QLabel { color:#dce6f1; }
 QLabel#brandTitle { color:#f0f6ff; font-size:25pt; font-weight:800; letter-spacing:1.4px; }
 QLabel#brandSubtitle, QLabel#mutedText, QLabel#eyebrow { color:#8295aa; font-size:9pt; }
@@ -83,54 +95,126 @@ class MainWindow(QMainWindow):
     def _build(self):
         central = QWidget()
         self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(26, 22, 26, 20)
-        root.setSpacing(17)
+        shell = QHBoxLayout(central)
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
 
-        header = QHBoxLayout()
-        brand = QVBoxLayout()
-        brand.setSpacing(2)
-        title = QLabel("TRANSCODE STUDIO")
-        title.setObjectName("brandTitle")
-        subtitle = QLabel("CONVERSION  /  MONTAGE  /  ANALYSE")
-        subtitle.setObjectName("brandSubtitle")
-        brand.addWidget(title)
-        brand.addWidget(subtitle)
-        header.addLayout(brand)
-        header.addStretch(1)
+        # Navigation latérale persistante : les pages restent les mêmes objets,
+        # ce qui préserve les signaux et les traitements existants.
+        sidebar = QWidget()
+        sidebar.setObjectName("appSidebar")
+        sidebar.setFixedWidth(224)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(18, 24, 18, 20)
+        side.setSpacing(9)
 
-        status_panel = QWidget()
-        status_panel.setObjectName("statusPanel")
-        status_layout = QVBoxLayout(status_panel)
-        status_layout.setContentsMargins(14, 8, 14, 8)
-        status_layout.setSpacing(3)
-        status_caption = QLabel("MOTEURS MULTIMÉDIAS")
-        status_caption.setObjectName("eyebrow")
-        self.engine_status = QLabel("Détection FFmpeg…")
-        self.engine_status.setObjectName("engineStatus")
-        status_layout.addWidget(status_caption)
-        status_layout.addWidget(self.engine_status)
-        header.addWidget(status_panel)
-        root.addLayout(header)
+        mark = QLabel("TS")
+        mark.setObjectName("brandMark")
+        mark.setAlignment(Qt.AlignCenter)
+        mark.setFixedSize(44, 44)
+        side.addWidget(mark, 0, Qt.AlignLeft)
+        brand = QLabel("TRANSCODE\nSTUDIO")
+        brand.setObjectName("sideBrand")
+        side.addWidget(brand)
+        tagline = QLabel("ATELIER MULTIMÉDIA")
+        tagline.setObjectName("sideTagline")
+        side.addWidget(tagline)
+        side.addSpacing(25)
+
+        nav_caption = QLabel("ESPACE DE TRAVAIL")
+        nav_caption.setObjectName("sideCaption")
+        side.addWidget(nav_caption)
 
         self.tabs = QTabWidget()
-        self.tabs.setObjectName("mainTabs")
+        self.tabs.setObjectName("workspacePages")
+        self.tabs.tabBar().hide()
         self.tabs.setDocumentMode(True)
-        root.addWidget(self.tabs, 1)
 
-        self.help_bar = QLabel("AIDE  ·  Sélectionne un réglage pour afficher son rôle et ses conséquences.")
+        pages = [
+            ("Conversion", "⌁", self._convert_tab),
+            ("Studio vidéo", "▣", None),
+            ("File d’attente", "≡", self._queue_tab),
+            ("Profils", "◇", self._profiles_tab),
+            ("Moteur", "⚙", self._settings_tab),
+            ("À propos", "ⓘ", self._about_tab),
+        ]
+        self.nav_buttons = []
+        for index, (label, glyph, builder) in enumerate(pages):
+            button = QPushButton(f"  {glyph}     {label}")
+            button.setObjectName("navButton")
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, i=index: self._navigate(i))
+            side.addWidget(button)
+            self.nav_buttons.append(button)
+            if builder is not None:
+                self.tabs.addTab(builder(), label)
+            else:
+                self.studio_tab = StudioTab(self.ffmpeg, self.ffprobe)
+                self.tabs.addTab(self.studio_tab, label)
+
+        side.addStretch(1)
+        side_rule = QFrame()
+        side_rule.setFrameShape(QFrame.HLine)
+        side_rule.setObjectName("sideRule")
+        side.addWidget(side_rule)
+        engine_caption = QLabel("MOTEURS MULTIMÉDIAS")
+        engine_caption.setObjectName("sideCaption")
+        side.addWidget(engine_caption)
+        self.engine_status = QLabel("Détection FFmpeg…")
+        self.engine_status.setObjectName("engineStatus")
+        self.engine_status.setWordWrap(True)
+        side.addWidget(self.engine_status)
+
+        shell.addWidget(sidebar)
+
+        content = QWidget()
+        content.setObjectName("workspaceContent")
+        main = QVBoxLayout(content)
+        main.setContentsMargins(25, 20, 25, 18)
+        main.setSpacing(15)
+
+        topbar = QHBoxLayout()
+        breadcrumb = QVBoxLayout()
+        breadcrumb.setSpacing(3)
+        self.workspace_title = QLabel("Conversion")
+        self.workspace_title.setObjectName("workspaceTitle")
+        self.workspace_subtitle = QLabel("Préparer et paramétrer les encodages")
+        self.workspace_subtitle.setObjectName("workspaceSubtitle")
+        breadcrumb.addWidget(self.workspace_title)
+        breadcrumb.addWidget(self.workspace_subtitle)
+        topbar.addLayout(breadcrumb)
+        topbar.addStretch(1)
+        self.quick_add_btn = QPushButton("＋  Ajouter des médias")
+        self.quick_add_btn.setObjectName("primaryButton")
+        self.quick_add_btn.clicked.connect(self.add_files)
+        topbar.addWidget(self.quick_add_btn)
+        main.addLayout(topbar)
+
+        main.addWidget(self.tabs, 1)
+        self.help_bar = QLabel("CONSEIL  ·  Sélectionne un réglage pour comprendre son rôle et ses conséquences.")
         self.help_bar.setObjectName("helpBar")
         self.help_bar.setWordWrap(True)
-        root.addWidget(self.help_bar)
+        main.addWidget(self.help_bar)
+        shell.addWidget(content, 1)
 
-        self.tabs.addTab(self._convert_tab(), "Conversion")
-        self.studio_tab = StudioTab(self.ffmpeg, self.ffprobe)
-        self.tabs.addTab(self.studio_tab, "Studio vidéo")
-        self.tabs.addTab(self._queue_tab(), "File d’attente")
-        self.tabs.addTab(self._profiles_tab(), "Profils")
-        self.tabs.addTab(self._settings_tab(), "Moteur")
-        self.tabs.addTab(self._about_tab(), "À propos")
+        self._navigate(0)
 
+    def _navigate(self, index):
+        self.tabs.setCurrentIndex(index)
+        for i, button in enumerate(self.nav_buttons):
+            button.setChecked(i == index)
+        titles = [
+            ("Conversion", "Préparer et paramétrer les encodages"),
+            ("Studio vidéo", "Lecture, montage, découpe et analyse"),
+            ("File d’attente", "Suivre et piloter les tâches d’encodage"),
+            ("Profils", "Enregistrer et réutiliser tes configurations"),
+            ("Moteur", "Configurer FFmpeg, FFprobe et les accélérations"),
+            ("À propos", "Informations sur Transcode Studio"),
+        ]
+        self.workspace_title.setText(titles[index][0])
+        self.workspace_subtitle.setText(titles[index][1])
+        self.quick_add_btn.setVisible(index == 0)
     def _convert_tab(self):
         page = QWidget()
         root = QVBoxLayout(page)
