@@ -164,3 +164,13 @@ Attention : les modes « Étiqueter » ne convertissent pas l'image ; ils change
 La préécoute audio a été remplacée par un lecteur intégré Qt Multimedia. La piste choisie est extraite par FFmpeg dans un fichier MP3 temporaire, puis lue dans l'application. Les commandes Lire, Pause/Reprendre et Arrêter sont disponibles, avec un curseur de position permettant de naviguer dans toute la piste et un affichage du temps courant / de la durée. Le fichier temporaire est supprimé à l'arrêt ou au remplacement de la préécoute.
 
 La lecture dépend du backend multimédia et des codecs disponibles sur le système. La conversion temporaire en MP3 évite de dépendre de la capacité du lecteur à sélectionner directement un flux audio dans le conteneur vidéo d'origine.
+
+
+## Correctifs 2.9.1 — stabilité
+
+- Détection de FFmpeg via le chemin configuré ou le PATH système pour la préécoute audio.
+- Messages distincts lorsque FFmpeg ou le fichier source est introuvable.
+- Décodage des messages d'erreur FFmpeg en UTF-8 avec remplacement des caractères invalides.
+- Une annulation est désormais classée « Annulé » dans la file même lorsque le worker précise que le fichier partiel a été supprimé.
+
+Validation : revue statique du code et contrôle des modifications GitHub. Le lecteur Qt Multimedia et les traitements complets doivent encore être exécutés sur un poste équipé de PySide6 et FFmpeg ; ils ne sont pas déclarés comme testés ici.
