@@ -223,7 +223,7 @@ class MainWindow(QMainWindow):
 
     def _about_tab(self):
         w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(QLabel("<h2>Transcode Studio 2.3</h2><p>Interface graphique PySide6 pilotant FFmpeg / FFprobe.</p><p>Ce logiciel construit les commandes FFmpeg et expose des réglages avancés. Les options incompatibles avec un codec ou un conteneur seront signalées par FFmpeg dans le journal.</p><p>Formats, encodeurs, filtres et options disponibles dépendent de la version de FFmpeg installée.</p><p>Astuce : utilise <code>copy</code> pour remuxer sans réencoder. Vérifie la compatibilité des pistes avec le conteneur de sortie.</p>"))
+        l.addWidget(QLabel("<h2>Transcode Studio 2.9.1</h2><p>Interface graphique PySide6 pilotant FFmpeg / FFprobe.</p><p>Ce logiciel construit les commandes FFmpeg et expose des réglages avancés. Les options incompatibles avec un codec ou un conteneur seront signalées par FFmpeg dans le journal.</p><p>Formats, encodeurs, filtres et options disponibles dépendent de la version de FFmpeg installée.</p><p>Astuce : utilise <code>copy</code> pour remuxer sans réencoder. Vérifie la compatibilité des pistes avec le conteneur de sortie.</p>"))
         return w
 
     def ffmpeg(self): return self.ffmpeg_path.text().strip() if hasattr(self,"ffmpeg_path") else self.settings.get("ffmpeg","")
@@ -315,9 +315,12 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self,"Écoute audio","La ligne sélectionnée n'est pas une piste audio.")
             return
         stream=int(self.track_table.item(row,2).text())
-        ffmpeg=self.ffmpeg()
-        if not ffmpeg or not os.path.isfile(p):
-            QMessageBox.warning(self,"Source indisponible","Vérifie le chemin FFmpeg et le fichier source.")
+        ffmpeg=find_binary("ffmpeg", self.ffmpeg())
+        if not ffmpeg:
+            QMessageBox.warning(self,"FFmpeg introuvable","FFmpeg n’est pas accessible. Installe-le ou indique son chemin dans « Moteur & paramètres ».")
+            return
+        if not os.path.isfile(p):
+            QMessageBox.warning(self,"Source indisponible","Le fichier vidéo source est introuvable.")
             return
         self.stop_preview()
         fd, temp_path=tempfile.mkstemp(prefix="transcodestudio_audio_",suffix=".mp3")
@@ -328,7 +331,7 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             cmd=[ffmpeg,"-hide_banner","-loglevel","error","-y","-i",p,"-map",f"0:{stream}","-vn","-ac","2","-b:a","192k",temp_path]
-            result=subprocess.run(cmd,capture_output=True,text=True,timeout=1800)
+            result=subprocess.run(cmd,capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=1800)
             if result.returncode!=0 or not os.path.exists(temp_path) or os.path.getsize(temp_path)<256:
                 raise RuntimeError((result.stderr or "FFmpeg n'a pas produit de piste audio lisible.")[-1800:])
             self.audio_player.setSource(QUrl.fromLocalFile(temp_path))
@@ -509,7 +512,10 @@ class MainWindow(QMainWindow):
     def on_progress(self,pct,msg):
         self.progress.setValue(pct); j=self.jobs[self.active_index]; j["progress"]=pct; j["message"]=msg; self.update_queue(self.active_index)
     def on_finished(self,ok,msg):
-        j=self.jobs[self.active_index]; j["status"]="Terminé" if ok else ("Annulé" if msg=="Annulé" else "Erreur"); j["message"]=msg
+        j=self.jobs[self.active_index]
+        cancelled = msg.strip().lower().startswith("annulé")
+        j["status"]="Terminé" if ok else ("Annulé" if cancelled else "Erreur")
+        j["message"]=msg
         self.update_queue(self.active_index); self.log.append(msg); self.run_btn.setEnabled(True); self.cancel_btn.setEnabled(False)
         self.worker=None
         self.start_queue()
