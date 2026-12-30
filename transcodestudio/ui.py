@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
             b=QPushButton(label); b.clicked.connect(fn); bar.addWidget(b)
         bar.addStretch(); l.addLayout(bar)
         self.file_table=QTableWidget(0,5); self.file_table.setHorizontalHeaderLabels(["Fichier","Durée","Résolution","Vidéo","Audio"])
-        self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setWordWrap(True); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.file_table.setSelectionMode(QAbstractItemView.ExtendedSelection); l.addWidget(self.file_table,2)
         split=QSplitter(Qt.Horizontal); split.setChildrenCollapsible(False); l.addWidget(split,3)
         left=QWidget(); left.setMinimumWidth(420); form=QFormLayout(left); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
@@ -145,6 +145,7 @@ class MainWindow(QMainWindow):
         self.track_table=QTableWidget(0,5)
         self.track_table.setHorizontalHeaderLabels(["Inclure","Type","Flux","Langue","Codec"])
         self.track_table.horizontalHeader().setStretchLastSection(True)
+        self.track_table.setWordWrap(True); self.track_table.verticalHeader().setSectionResizeMode(self.track_table.verticalHeader().ResizeToContents)
         self.track_table.setMaximumHeight(190)
         self.track_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         tl.addWidget(self.track_table)
@@ -173,7 +174,7 @@ class MainWindow(QMainWindow):
         tl.addWidget(self.subtitle_codec)
         rl.addWidget(trackbox)
         self.setting_help=QTextEdit(); self.setting_help.hide()
-        self.info=QTextEdit(); self.info.setReadOnly(True); self.info.setPlaceholderText("Sélectionne une vidéo puis clique sur Analyser pour afficher ses informations techniques."); rl.addWidget(self.info,1)
+        self.info=QTextEdit(); self.info.setReadOnly(True); self.info.setLineWrapMode(QTextEdit.WidgetWidth); self.info.setPlaceholderText("Sélectionne une vidéo puis clique sur Analyser pour afficher ses informations techniques."); rl.addWidget(self.info,1)
         split.addWidget(right); split.setSizes([570,650]); split.setStretchFactor(0,1); split.setStretchFactor(1,1)
         bottom=QHBoxLayout()
         self.size_estimate=QLabel("Taille estimée : analyse une vidéo pour calculer.")
@@ -192,8 +193,24 @@ class MainWindow(QMainWindow):
             (self.height,"Hauteur de sortie en pixels. 0 = conserver la dimension source ; l'image est mise à l'échelle en conservant ses proportions."),
             (self.fps,"Images par seconde de sortie. Vide = cadence source. Une conversion de cadence peut supprimer ou dupliquer des images."),
             (self.pix,"Format de pixels / sous-échantillonnage et profondeur couleur. yuv420p maximise la compatibilité ; formats 10 bits conservent plus de nuances si codec et lecteur le supportent."),
-            (self.extra,"Arguments FFmpeg libres. Réservé aux utilisateurs avancés : une option peut remplacer ou contredire les réglages graphiques.")]:
+            (self.extra,"Arguments FFmpeg libres. Réservé aux utilisateurs avancés : une option peut remplacer ou contredire les réglages graphiques."),
+            (self.container,"Conteneur : définit l'emballage du fichier, pas le codec. MP4 est très compatible ; MKV accepte davantage de pistes et de formats."),
+            (self.crop,"Recadrage au format largeur:hauteur:x:y. Les dimensions et coordonnées doivent être compatibles avec le format de pixels choisi."),
+            (self.rotate,"Rotation appliquée à l'image. Une rotation réencode la vidéo et peut modifier largeur et hauteur."),
+            (self.deinterlace,"YADIF reconstruit une image progressive à partir d'une source entrelacée. À éviter sur une source déjà progressive."),
+            (self.grayscale,"Supprime les informations de couleur. Le résultat est monochrome."),
+            (self.denoise,"Réduction du bruit vidéo. Un réglage trop fort efface les détails fins et les textures."),
+            (self.sharpen,"Accentuation des contours. Un réglage excessif crée des halos et renforce le bruit."),
+            (self.hdr_mode,"Gestion de la colorimétrie. Le tone mapping HDR10 convertit les pixels vers SDR ; les modes d'étiquetage changent uniquement les métadonnées."),
+            (self.keep_sub,"Inclut les pistes de sous-titres détectées, sauf sélection manuelle contraire."),
+            (self.metadata,"Copie les métadonnées globales de la source vers le fichier de sortie."),
+            (self.vmap,"Expression FFmpeg -map vidéo personnalisée. Si renseignée, elle remplace le mapping vidéo automatique."),
+            (self.amap,"Expression FFmpeg -map audio personnalisée. Si renseignée, elle remplace le mapping audio automatique."),
+            (self.smap,"Expression FFmpeg -map sous-titres personnalisée. Si renseignée, elle remplace le mapping automatique."),
+            (self.subtitle_codec,"Codec de sortie des sous-titres. Copy conserve le flux ; mov_text est généralement adapté aux sous-titres texte en MP4.")]:
             widget.setToolTip(tip)
+            widget.installEventFilter(self)
+        for widget in (self.keep_sub,self.metadata,self.crop,self.rotate,self.deinterlace,self.grayscale,self.denoise,self.sharpen,self.hdr_mode,self.vmap,self.amap,self.smap,self.subtitle_codec):
             widget.installEventFilter(self)
         self.track_table.itemChanged.connect(lambda *_: self.update_size_estimate())
         self.bitrate.textChanged.connect(self.update_size_estimate)
@@ -212,7 +229,7 @@ class MainWindow(QMainWindow):
         self.cancel_btn=QPushButton("Annuler la tâche"); self.cancel_btn.clicked.connect(self.cancel_current); self.cancel_btn.setEnabled(False)
         self.clearq_btn=QPushButton("Effacer les terminées"); self.clearq_btn.clicked.connect(self.clear_completed)
         row.addWidget(self.run_btn); row.addWidget(self.cancel_btn); row.addWidget(self.clearq_btn); row.addStretch(); l.addLayout(row)
-        self.queue_table=QTableWidget(0,5); self.queue_table.setHorizontalHeaderLabels(["Entrée","Sortie","État","Progression","Message"]); self.queue_table.horizontalHeader().setStretchLastSection(True); l.addWidget(self.queue_table,2)
+        self.queue_table=QTableWidget(0,5); self.queue_table.setHorizontalHeaderLabels(["Entrée","Sortie","État","Progression","Message"]); self.queue_table.horizontalHeader().setStretchLastSection(True); self.queue_table.setWordWrap(True); l.addWidget(self.queue_table,2)
         self.progress=QProgressBar(); self.progress.setRange(0,100); l.addWidget(self.progress)
         self.log=QTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(190); l.addWidget(self.log)
         return w
@@ -223,7 +240,7 @@ class MainWindow(QMainWindow):
         row=QHBoxLayout(); self.profile_name=QLineEdit("Mon profil"); row.addWidget(self.profile_name)
         save=QPushButton("Enregistrer le profil"); save.clicked.connect(self.save_profile); load=QPushButton("Charger un profil"); load.clicked.connect(self.load_profile)
         row.addWidget(save); row.addWidget(load); l.addLayout(row)
-        self.profile_list=QTableWidget(0,2); self.profile_list.setHorizontalHeaderLabels(["Profil","Fichier"]); self.profile_list.horizontalHeader().setStretchLastSection(True); l.addWidget(self.profile_list)
+        self.profile_list=QTableWidget(0,2); self.profile_list.setHorizontalHeaderLabels(["Profil","Fichier"]); self.profile_list.horizontalHeader().setStretchLastSection(True); self.profile_list.setWordWrap(True); l.addWidget(self.profile_list)
         self.refresh_profiles(); return w
 
     def _settings_tab(self):
@@ -519,7 +536,7 @@ class MainWindow(QMainWindow):
                 dest=outdir/(Path(p).stem+f"_encoded_{n}"+suffix); n+=1
             job={"input":p,"output":str(dest),**per_file,"status":"En attente","progress":0}
             self.jobs.append(job); self.add_queue_row(job)
-        self.tabs.setCurrentIndex(1)
+        self.tabs.setCurrentIndex(2)
     def add_queue_row(self,j):
         r=self.queue_table.rowCount(); self.queue_table.insertRow(r)
         for c,val in enumerate([Path(j["input"]).name,Path(j["output"]).name,j["status"],"0 %",""]):
