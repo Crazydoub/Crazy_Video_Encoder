@@ -24,7 +24,7 @@ QPushButton:hover { background:#304b68; border-color:#5b8fbd; }
 QPushButton:pressed { background:#1b2b3c; }
 QPushButton:disabled { color:#788797; background:#19222d; border-color:#293542; }
 QTabWidget::pane { border:1px solid #2d3b4b; border-radius:9px; top:-1px; }
-QTabBar::tab { background:#192330; color:#aebdcd; padding:12px 19px; margin-right:4px; border-top-left-radius:7px; border-top-right-radius:7px; }
+QTabBar::tab { background:#192330; color:#aebdcd; padding:10px 16px; margin-right:4px; border-top-left-radius:7px; border-top-right-radius:7px; }
 QTabBar::tab:selected { background:#24496b; color:#ffffff; }
 QHeaderView::section { background:#243345; color:#dce9f6; padding:9px; border:0; font-weight:600; }
 QTableWidget { gridline-color:#2a3948; alternate-background-color:#1c2937; }
@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Transcode Studio")
         self.resize(1440, 940)
-        self.setMinimumSize(1080, 720)
+        self.setMinimumSize(900, 620)
         self.setStyleSheet(APP_STYLE)
         self.files=[]; self.jobs=[]; self.worker=None
         self.settings_path = Path.home()/".transcodestudio.json"
@@ -64,7 +64,7 @@ class MainWindow(QMainWindow):
 
     def _build(self):
         central=QWidget(); self.setCentralWidget(central); root=QVBoxLayout(central)
-        root.setContentsMargins(16,12,16,10); root.setSpacing(10)
+        root.setContentsMargins(18,14,18,12); root.setSpacing(12)
         head=QHBoxLayout(); title=QLabel("TRANSCODE STUDIO"); title.setStyleSheet("font-size:21pt;font-weight:700;color:#8bc9ff; letter-spacing:1px;")
         subtitle=QLabel("ENCODAGE • MONTAGE • ANALYSE"); subtitle.setStyleSheet("color:#8296aa;font-size:9pt;")
         brand=QVBoxLayout(); brand.setSpacing(0); brand.addWidget(title); brand.addWidget(subtitle)
@@ -72,7 +72,7 @@ class MainWindow(QMainWindow):
         head.addWidget(self.engine_status); root.addLayout(head)
         self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); root.addWidget(self.tabs,1)
         self.help_bar=QLabel("AIDE CONTEXTUELLE  •  Survole un réglage pour afficher ici son explication et ses conséquences.")
-        self.help_bar.setWordWrap(True); self.help_bar.setMinimumHeight(48); self.help_bar.setMaximumHeight(82)
+        self.help_bar.setWordWrap(True); self.help_bar.setMinimumHeight(42); self.help_bar.setMaximumHeight(68)
         self.help_bar.setStyleSheet("QLabel { background:#172535; color:#b9d8ef; border:1px solid #2d4b63; border-left:4px solid #4b9bd2; border-radius:8px; padding:9px 12px; }")
         root.addWidget(self.help_bar)
         self.tabs.addTab(self._convert_tab(),"Conversion")
@@ -86,16 +86,16 @@ class MainWindow(QMainWindow):
     def _convert_tab(self):
         w=QWidget(); outer=QVBoxLayout(w); outer.setContentsMargins(0,0,0,0)
         scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        content=QWidget(); content.setMinimumWidth(1020); l=QVBoxLayout(content); l.setContentsMargins(12,12,12,12); l.setSpacing(12)
+        content=QWidget(); l=QVBoxLayout(content); l.setContentsMargins(12,12,12,12); l.setSpacing(12)
         bar=QHBoxLayout()
-        for label,fn in [("Ajouter des vidéos",self.add_files),("Retirer la sélection",self.remove_files),("Vider",self.clear_files),("Analyser",self.analyze_selected)]:
-            b=QPushButton(label); b.clicked.connect(fn); bar.addWidget(b)
+        for label,fn in [("＋ Ajouter",self.add_files),("− Retirer",self.remove_files),("Vider la liste",self.clear_files),("Analyser",self.analyze_selected)]:
+            b=QPushButton(label); b.clicked.connect(fn); b.setMinimumWidth(105); bar.addWidget(b)
         bar.addStretch(); l.addLayout(bar)
         self.file_table=QTableWidget(0,5); self.file_table.setHorizontalHeaderLabels(["Fichier","Durée","Résolution","Vidéo","Audio"])
         self.file_table.horizontalHeader().setStretchLastSection(True); self.file_table.setWordWrap(True); self.file_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents); self.file_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.file_table.setSelectionMode(QAbstractItemView.ExtendedSelection); l.addWidget(self.file_table,2)
-        split=QSplitter(Qt.Horizontal); split.setChildrenCollapsible(False); l.addWidget(split,3)
-        left=QWidget(); left.setMinimumWidth(420); form=QFormLayout(left); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        settings_tabs=QTabWidget(); settings_tabs.setDocumentMode(True); settings_tabs.setMovable(False); l.addWidget(settings_tabs,3)
+        left=QWidget(); form=QFormLayout(left); form.setHorizontalSpacing(14); form.setVerticalSpacing(10); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.output=QLineEdit(str(Path.home()/"Videos"/"converted")); outrow=QHBoxLayout(); outrow.addWidget(self.output); ob=QPushButton("…"); ob.clicked.connect(self.pick_output); outrow.addWidget(ob); form.addRow("Dossier de sortie",outrow)
         self.container=QComboBox(); self.container.addItems(["mp4","mkv","mov","webm","avi","m4v"]); form.addRow("Conteneur",self.container)
         self.vcodec=QComboBox(); self.vcodec.addItems(["auto","libx264","libx265","libsvtav1","mpeg4","copy","h264_nvenc","hevc_nvenc","av1_nvenc","h264_qsv","hevc_qsv","av1_qsv","h264_amf","hevc_amf","av1_amf"]); form.addRow("Codec vidéo",self.vcodec)
@@ -130,8 +130,8 @@ class MainWindow(QMainWindow):
         form.addRow(colorbox)
         self.keep_sub=QCheckBox("Conserver les sous-titres"); self.keep_sub.setChecked(True); form.addRow("",self.keep_sub)
         self.metadata=QCheckBox("Conserver les métadonnées"); self.metadata.setChecked(True); form.addRow("",self.metadata)
-        split.addWidget(left)
-        right=QWidget(); right.setMinimumWidth(500); rl=QVBoxLayout(right); rl.setSpacing(12)
+        settings_tabs.addTab(left,"Sortie & vidéo")
+        right=QWidget(); rl=QVBoxLayout(right); rl.setSpacing(12)
         advanced=QGroupBox("Paramètres FFmpeg avancés"); av=QVBoxLayout(advanced)
         self.extra=QTextEdit(); self.extra.setPlaceholderText("Arguments FFmpeg supplémentaires, sans saisir -i ni le fichier de sortie.\nEx. -vf yadif -movflags +faststart -threads 8"); self.extra.setMaximumHeight(110); av.addWidget(self.extra)
         rl.addWidget(advanced)
@@ -175,7 +175,7 @@ class MainWindow(QMainWindow):
         rl.addWidget(trackbox)
         self.setting_help=QTextEdit(); self.setting_help.hide()
         self.info=QTextEdit(); self.info.setReadOnly(True); self.info.setLineWrapMode(QTextEdit.WidgetWidth); self.info.setPlaceholderText("Sélectionne une vidéo puis clique sur Analyser pour afficher ses informations techniques."); rl.addWidget(self.info,1)
-        split.addWidget(right); split.setSizes([570,650]); split.setStretchFactor(0,1); split.setStretchFactor(1,1)
+        settings_tabs.addTab(right,"Pistes & avancé")
         bottom=QHBoxLayout()
         self.size_estimate=QLabel("Taille estimée : analyse une vidéo pour calculer.")
         self.size_estimate.setStyleSheet("color:#9bc9ff;font-weight:600;")
