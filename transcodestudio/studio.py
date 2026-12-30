@@ -3,7 +3,7 @@ import json, os, subprocess, tempfile, time, re
 from pathlib import Path
 from PySide6.QtCore import Qt, QUrl, QThread, Signal
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QPushButton,QLineEdit,
-    QFileDialog,QTableWidget,QTableWidgetItem,QSpinBox,QDoubleSpinBox,QComboBox,QMessageBox,QTextEdit,QGroupBox,QInputDialog,QSlider,QScrollArea,QGridLayout,QTabWidget,QHeaderView)
+    QFileDialog,QTableWidget,QTableWidgetItem,QSpinBox,QDoubleSpinBox,QComboBox,QMessageBox,QTextEdit,QGroupBox,QInputDialog,QSlider,QScrollArea,QGridLayout,QTabWidget,QHeaderView,QAbstractItemView)
 try:
     from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
     from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -174,7 +174,7 @@ class StudioTab(QWidget):
 
         self.segments=QTableWidget(0,3)
         self.segments.setHorizontalHeaderLabels(["SEGMENT","# DÉBUT (S)","FIN (S)"])
-        self.segments.setSelectionBehavior(QTableWidget.SelectRows)
+        self.segments.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.segments.setAlternatingRowColors(True)
         self.segments.setShowGrid(False)
         self.segments.verticalHeader().setVisible(False)
