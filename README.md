@@ -174,3 +174,17 @@ La lecture dépend du backend multimédia et des codecs disponibles sur le syst�
 - Une annulation est désormais classée « Annulé » dans la file même lorsque le worker précise que le fichier partiel a été supprimé.
 
 Validation : revue statique du code et contrôle des modifications GitHub. Le lecteur Qt Multimedia et les traitements complets doivent encore être exécutés sur un poste équipé de PySide6 et FFmpeg ; ils ne sont pas déclarés comme testés ici.
+
+
+## Version 3.0 — refonte de l’interface
+
+- Refonte visuelle sombre avec hiérarchie plus nette, contrastes renforcés, contrôles espacés et états interactifs cohérents.
+- Fenêtre redimensionnable avec une taille minimale adaptée à la disposition.
+- Onglet Conversion placé dans une zone défilante afin que les réglages restent accessibles même sur les écrans moins hauts.
+- Panneaux de réglages et de pistes organisés dans un séparateur redimensionnable.
+- Barre d’aide contextuelle persistante en bas de fenêtre : le survol ou le focus d’un réglage affiche une explication détaillée sans masquer les contrôles.
+- Tableaux configurés pour le retour à la ligne et une lecture plus confortable.
+- Studio vidéo rendu défilant ; commandes de découpe et outils regroupés en grille pour éviter les rangées de boutons qui débordent.
+- Correction de la navigation après ajout à la file : l’application ouvre désormais l’onglet File d’attente.
+
+La refonte a été appliquée au code source et relue statiquement. La validation visuelle et les tests d’interaction doivent encore être réalisés sur un poste Windows avec PySide6 et Qt Multimedia installés ; aucun rendu d’exécution n’est revendiqué à ce stade.
