@@ -68,9 +68,9 @@ class StudioTab(QWidget):
         top=QHBoxLayout()
         heading=QVBoxLayout()
         title=QLabel("Studio vidéo")
-        title.setStyleSheet("font-size:17pt;font-weight:700;color:#edf5fc;")
+        title.setStyleSheet("font-size:20pt;font-weight:800;color:#f4f8fd;")
         subtitle=QLabel("Lecture, découpe, extraction et analyse de médias")
-        subtitle.setStyleSheet("color:#8b9bad;")
+        subtitle.setStyleSheet("color:#91a6ba;font-size:10pt;")
         heading.addWidget(title)
         heading.addWidget(subtitle)
         top.addLayout(heading)
@@ -86,7 +86,7 @@ class StudioTab(QWidget):
         top.addWidget(open_btn)
         root.addLayout(top)
 
-        viewer=QGroupBox("Moniteur")
+        viewer=QGroupBox("MONITEUR VIDÉO")
         viewer_layout=QVBoxLayout(viewer)
         if MULTIMEDIA:
             self.video=QVideoWidget()
@@ -191,7 +191,7 @@ class StudioTab(QWidget):
         tools_desc=QLabel("Outils complémentaires appliqués au média actuellement ouvert.")
         tools_desc.setStyleSheet("color:#9aabba;")
         tools_layout.addWidget(tools_desc)
-        tools=QGroupBox("Analyse et opérations")
+        tools=QGroupBox("OUTILS DE POST-PRODUCTION")
         grid=QGridLayout(tools)
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
@@ -213,7 +213,7 @@ class StudioTab(QWidget):
             grid.addWidget(button,i//3,i%3)
         tools_layout.addWidget(tools)
         tools_layout.addStretch(1)
-        self.studio_tabs.addTab(tools_page,"Outils & analyse")
+        self.studio_tabs.addTab(tools_page,"Outils et analyse")
 
         log_box=QGroupBox("Journal du studio")
         log_layout=QVBoxLayout(log_box)
