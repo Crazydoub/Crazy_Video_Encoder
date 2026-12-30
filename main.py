@@ -1,0 +1,15 @@
+import sys
+from PySide6.QtWidgets import QApplication
+from transcodestudio.ui import MainWindow
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("Transcode Studio")
+    app.setOrganizationName("TranscodeStudio")
+    app.setStyle("Fusion")
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
+
+if __name__ == "__main__":
+    main()
