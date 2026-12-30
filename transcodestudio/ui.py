@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, QUrl, QTimer, QEvent
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QFileDialog, QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox,
     QCheckBox, QTabWidget, QTableWidget, QTableWidgetItem, QProgressBar, QTextEdit,
-    QMessageBox, QGroupBox, QFormLayout, QSplitter, QAbstractItemView, QInputDialog, QSlider, QScrollArea, QSizePolicy)
+    QMessageBox, QGroupBox, QFormLayout, QSplitter, QAbstractItemView, QInputDialog, QSlider, QScrollArea, QHeaderView)
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from .engine import probe, encoders, hardware, find_binary
 from .worker import EncodeWorker
@@ -145,7 +145,7 @@ class MainWindow(QMainWindow):
         self.track_table=QTableWidget(0,5)
         self.track_table.setHorizontalHeaderLabels(["Inclure","Type","Flux","Langue","Codec"])
         self.track_table.horizontalHeader().setStretchLastSection(True)
-        self.track_table.setWordWrap(True); self.track_table.verticalHeader().setSectionResizeMode(self.track_table.verticalHeader().ResizeToContents)
+        self.track_table.setWordWrap(True); self.track_table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.track_table.setMaximumHeight(190)
         self.track_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         tl.addWidget(self.track_table)
