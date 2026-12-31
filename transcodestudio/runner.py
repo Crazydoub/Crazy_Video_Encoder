@@ -27,6 +27,8 @@ class Job:
     message: str = ""
     log: list[str] = field(default_factory=list)
     immediate: bool = False
+    analysis: list[str] = field(default_factory=list)   # première passe (taille visée), sinon vide
+    phase: int = 0
 
     @property
     def partial(self) -> str:
@@ -105,10 +107,15 @@ class QueueRunner(QObject):
             self.active = False
             self.idle.emit()
 
-    def _launch(self, job: Job) -> None:
+    def _launch(self, job: Job, second_pass: bool = False) -> None:
         proc = QProcess(self)
-        job.status, job.progress, job.speed, job.message = RUNNING, 0.0, 0.0, ""
-        job.log = ["$ " + subprocess.list2cmdline(job.command)]
+        job.phase = 1 if second_pass else 0
+        command = job.analysis if job.analysis and not second_pass else job.command
+        job.status, job.speed, job.message = RUNNING, 0.0, ""
+        job.progress = 50.0 if second_pass else 0.0
+        if not second_pass:
+            job.log = []
+        job.log.append("$ " + subprocess.list2cmdline(command))
         try:
             Path(job.output).parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
@@ -121,7 +128,7 @@ class QueueRunner(QObject):
         proc.readyReadStandardError.connect(lambda j=job: self._read_log(j))
         proc.finished.connect(lambda code, status, j=job: self._finished(j, code, status))
         proc.errorOccurred.connect(lambda error, j=job: self._failed_to_start(j, error))
-        proc.start(job.command[0], job.command[1:])
+        proc.start(command[0], command[1:])
         self.changed.emit(job)
 
     def _read_progress(self, job: Job) -> None:
@@ -136,7 +143,8 @@ class QueueRunner(QObject):
             try:
                 # « out_time_ms » est historiquement exprimé en microsecondes.
                 if key in ("out_time_us", "out_time_ms") and job.duration:
-                    job.progress = max(0.0, min(99.9, int(value) / 1e6 / job.duration * 100))
+                    share = max(0.0, min(99.9, int(value) / 1e6 / job.duration * 100))
+                    job.progress = job.phase * 50 + share / 2 if job.analysis else share
                     updated = True
                 elif key == "speed":
                     job.speed = float(value.rstrip("x"))
@@ -184,6 +192,9 @@ class QueueRunner(QObject):
         elif code != 0 or status != QProcess.ExitStatus.NormalExit:
             job.status = FAILED
             job.message = job.log[-1] if len(job.log) > 1 else f"FFmpeg a échoué (code {code})"
+        elif job.analysis and job.phase == 0:
+            self._launch(job, second_pass=True)
+            return
         else:
             try:
                 self._verify(job, partial)

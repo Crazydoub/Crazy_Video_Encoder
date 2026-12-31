@@ -27,7 +27,8 @@ def test_contrast(theme):
             assert ratio(c[text], c[background]) >= 4.5, (text, background)
     for text, background in (("text", "soft"), ("text", "sidebar"), ("muted", "sidebar"),
                              ("on_primary", "primary"), ("on_primary", "primary_hover"),
-                             ("on_action", "action"), ("on_action", "action_hover")):
+                             ("on_action", "action"), ("on_action", "action_end"),
+                             ("on_action", "action_hover")):
         assert ratio(c[text], c[background]) >= 4.5, (text, background)
     # Éléments graphiques et contour de focus : 3:1.
     for part in ("primary", "control"):

@@ -74,7 +74,7 @@ def _paint(widget, colors: dict) -> None:
     name = widget.property("iconName")
     role = _ROLES.get(widget.objectName(), "text")
     color = colors[role]
-    if widget.objectName() == "nav" and widget.isChecked():
+    if widget.objectName() in ("nav", "mode") and widget.isChecked():
         color = colors["on_primary"]
     widget.setIcon(icon(name, color, colors["muted"] if role != "text" else colors["disabled"]))
     widget.setIconSize(QSize(15, 15))

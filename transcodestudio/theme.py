@@ -11,19 +11,20 @@ from . import icons
 
 # Chaque couple texte/fond ci-dessous est contrôlé par tests/test_accessibility.py.
 THEMES: dict[str, dict[str, str]] = {
+    # Charte Crazy Video Converter : bleu électrique, cyan vif, orangés, bleu nuit.
     "light": {
-        "bg": "#eef2f4", "surface": "#ffffff", "field": "#ffffff", "sidebar": "#e2eaed",
-        "line": "#cdd8de", "control": "#6b7f8b", "text": "#10222c", "muted": "#435b69",
-        "primary": "#0f6f68", "primary_hover": "#0b5751", "on_primary": "#ffffff", "soft": "#d3efeb",
-        "action": "#b83c08", "action_hover": "#9a3206", "on_action": "#ffffff",
-        "warning": "#7c4300", "error": "#a81b12", "success": "#14603a", "disabled": "#8696a0",
+        "bg": "#f2f4fa", "surface": "#ffffff", "field": "#ffffff", "sidebar": "#e7eafa",
+        "line": "#d0d5ea", "control": "#6a7096", "text": "#191740", "muted": "#454a72",
+        "primary": "#2c4db5", "primary_hover": "#223c91", "on_primary": "#ffffff", "soft": "#dde7fc",
+        "action": "#c2410c", "action_end": "#be185d", "action_hover": "#9a3412", "on_action": "#ffffff",
+        "warning": "#7c4300", "error": "#a81b12", "success": "#14603a", "disabled": "#8b90a8",
     },
     "dark": {
-        "bg": "#0f1719", "surface": "#172225", "field": "#101b1e", "sidebar": "#132023",
-        "line": "#2b3d42", "control": "#668088", "text": "#e8f1f2", "muted": "#a3b8be",
-        "primary": "#35d0bb", "primary_hover": "#6ae0cf", "on_primary": "#04211d", "soft": "#154039",
-        "action": "#fb923c", "action_hover": "#fdba74", "on_action": "#231003",
-        "warning": "#f6bd66", "error": "#ff9f96", "success": "#74e3a8", "disabled": "#5f757c",
+        "bg": "#100f2a", "surface": "#191740", "field": "#131235", "sidebar": "#151336",
+        "line": "#322f6b", "control": "#7673ab", "text": "#eef0ff", "muted": "#b4b7dd",
+        "primary": "#39c6e8", "primary_hover": "#74d9f1", "on_primary": "#0b1030", "soft": "#242b68",
+        "action": "#fdad3f", "action_end": "#fa6c4a", "action_hover": "#fec374", "on_action": "#1f0c00",
+        "warning": "#f6bd66", "error": "#ff9f96", "success": "#74e3a8", "disabled": "#65638f",
     },
 }
 MODES = (("system", "Comme Windows"), ("light", "Clair"), ("dark", "Sombre"))
@@ -93,9 +94,9 @@ QWidget#sidebar {{ background: {c['sidebar']}; border-right: 1px solid {c['line'
 QFrame#panel {{ background: {c['surface']}; border: 1px solid {c['line']}; border-radius: 10px; }}
 QWidget#plain, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: 0; }}
 QLabel {{ background: transparent; }}
-QLabel#brand {{ font-size: {pt(12)}; font-weight: 700; }}
+QLabel#brand {{ font-family: Bahnschrift; font-size: {pt(12.5)}; font-weight: 700; }}
 QLabel#heading {{ font-size: {pt(10)}; font-weight: 700; }}
-QLabel#title {{ font-size: {pt(11.5)}; font-weight: 700; }}
+QLabel#title {{ font-family: Bahnschrift; font-size: {pt(12)}; font-weight: 700; }}
 QLabel#muted {{ color: {c['muted']}; }}
 QLabel#fact {{ color: {c['muted']}; border: 1px solid {c['line']}; border-radius: 6px; padding: 2px 8px; }}
 QLabel#estimate {{ font-weight: 700; }}
@@ -111,7 +112,10 @@ QPushButton:disabled {{ color: {c['disabled']}; background: {c['surface']}; bord
 QPushButton#primary {{ background: {c['primary']}; border-color: {c['primary']}; color: {c['on_primary']};
     font-weight: 700; }}
 QPushButton#primary:hover {{ background: {c['primary_hover']}; }}
-QPushButton#action {{ background: {c['action']}; border-color: {c['action']}; color: {c['on_action']};
+QPushButton#mode:checked {{ background: {c['primary']}; border-color: {c['primary']};
+    color: {c['on_primary']}; font-weight: 700; }}
+QPushButton#mode:focus {{ border-color: {c['text']}; }}
+QPushButton#action {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['action']}, stop:1 {c['action_end']}); border-color: transparent; color: {c['on_action']};
     font-weight: 700; padding: 4px 14px; }}
 QPushButton#action:hover {{ background: {c['action_hover']}; }}
 QPushButton#primary:focus, QPushButton#action:focus {{ border-color: {c['text']}; }}

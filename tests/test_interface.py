@@ -37,6 +37,7 @@ def window(app, tmp_path, monkeypatch, ffmpeg):
     wait(app, lambda: w.engine_ready)
     w.convert.output.setText(str(tmp_path / "out"))
     w.convert.same_folder.setChecked(False)
+    w.convert.auto_measure = False          # les tests qui en ont besoin la réactivent
     yield w
     w.runner.shutdown()
     w.close()
@@ -79,6 +80,7 @@ def test_one_audio_file_per_track(app, window, sample):
     page = window.convert
     page.add_paths([str(sample)])
     wait(app, lambda: page.files)
+    page.panel.set_mode("expert")
     page.panel.container.select("mp3")
     page.queue_all.click()
     assert len(window.runner.jobs) == 2
@@ -88,6 +90,7 @@ def test_cancel_removes_partial_file(app, window, sample):
     page = window.convert
     page.add_paths([str(sample)])
     wait(app, lambda: page.files)
+    page.panel.set_mode("expert")
     page.panel.container.select("mkv")
     page.panel.video_encoder.select("libx265")
     page.panel.speed.select("slow")

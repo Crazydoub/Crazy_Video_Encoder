@@ -44,6 +44,8 @@ def main() -> None:
     for name in ("LICENSE", "README.txt"):
         if (VENDOR / name).is_file():
             args += ["--add-data", f"{VENDOR / name}{os.pathsep}ffmpeg"]
+    assets = ROOT / "transcodestudio" / "assets"
+    args += ["--icon", str(assets / "icon.ico"), "--add-data", f"{assets}{os.pathsep}transcodestudio/assets"]
     args.append(str(ROOT / "main.py"))
     os.chdir(ROOT)
     PyInstaller.__main__.run(args)

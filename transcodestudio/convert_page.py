@@ -2,19 +2,24 @@
 from __future__ import annotations
 
 import os
+import tempfile
+import threading
+import uuid
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QFileDialog, QGridLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QRadioButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QTableWidget,
                                QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
-from .command import (CONTAINERS, Selection, build_command, check, estimate_size, output_duration)
+from .command import (CONTAINERS, Selection, build_command, check, estimate_size, needs_two_passes, output_duration,
+                      pass_files, two_pass)
 from .engine import MediaFile, Stream, find_binary, human_size, human_time, probe, run
 from . import icons
 from .helpbar import describe
+from .measure import Cancelled, measure
 from .player import Player
 from .theme import manager
 from .runner import Job, QueueRunner, partial_path, unique_output
@@ -76,6 +81,11 @@ def cell(widget: QWidget) -> QWidget:
     return holder
 
 
+class Relay(QObject):
+    """Transmet l'avancement du fil de mesure vers l'interface."""
+    progress = Signal(int, int, object)
+
+
 class ConvertPage(QWidget):
     queued = Signal(int, bool)      # nombre de travaux, lancement immédiat
 
@@ -86,6 +96,17 @@ class ConvertPage(QWidget):
         self.config = config
         self.files: list[tuple[MediaFile, Selection]] = []
         self._loading_paths: set[str] = set()
+        self._measures: dict[str, object] = {}      # clé des réglages → mesure
+        self._measuring: tuple[str, threading.Event] | None = None
+        self._no_measure: dict[str, str] = {}       # clé → raison de ne pas relancer
+        self.auto_measure = True
+        self._measure_timer = QTimer(self)          # attend la fin des réglages avant de mesurer
+        self._measure_timer.setSingleShot(True)
+        self._measure_timer.setInterval(600)
+        self._measure_timer.timeout.connect(self._auto_measure)
+        runner.idle.connect(lambda: self.refresh_summary())
+        self._relay = Relay()
+        self._relay.progress.connect(self._measure_progress)
         self.setAcceptDrops(True)
 
         root = QVBoxLayout(self)
@@ -99,6 +120,8 @@ class ConvertPage(QWidget):
         splitter.addWidget(self._tracks_column())
         self.panel = SettingsPanel()
         self.panel.setMinimumWidth(360)
+        self.panel.set_mode(config.get("mode", "easy"))
+        self.panel.mode_changed.connect(lambda mode: config.__setitem__("mode", mode))
         self.panel.changed.connect(self.refresh_summary)
         splitter.addWidget(self.panel)
         splitter.setStretchFactor(1, 1)
@@ -328,13 +351,19 @@ class ConvertPage(QWidget):
         self.estimate.setObjectName("estimate")
         self.estimate.setWordWrap(True)
         describe(self.estimate, "Estimation",
-                 "Taille attendue du fichier converti. Elle n'est précise qu'avec un débit cible ou une copie.")
+                 "Taille attendue du fichier converti. « Mesurer précisément » encode de courts extraits avec tes "
+                 "réglages pour donner un chiffre fiable.")
         self.warnings = QLabel()
         self.warnings.setObjectName("warning")
         self.warnings.setWordWrap(True)
         summary.addWidget(self.estimate)
         summary.addWidget(self.warnings)
         row.addLayout(summary, 1)
+        self.measure_button = button("Mesurer précisément", "scan", self.toggle_measure, help=(
+            "Mesurer précisément la taille",
+            "Encode une dizaine d'extraits répartis dans la vidéo avec exactement tes réglages, puis calcule la "
+            "taille du fichier entier. De quelques secondes à quelques minutes selon le codec."))
+        row.addWidget(self.measure_button, 0, Qt.AlignBottom)
         self.queue_one = button("Mettre en file", "list-plus", lambda: self.enqueue(self._selected_rows()), help=(
             "Mettre en file", "Ajoute les fichiers sélectionnés à la file d'attente, sans démarrer.", "Ctrl + M"))
         self.queue_all = button("Tout mettre en file", "queue",
@@ -704,10 +733,15 @@ class ConvertPage(QWidget):
     # ── Mise à la file ──────────────────────────────────────────────────────
     def refresh_summary(self):
         entry = self.current()
+        self._measure_timer.stop()
         has_ffmpeg = bool(find_binary("ffmpeg"))
         for button in (self.queue_one, self.queue_all, self.encode_now):
             button.setEnabled(entry is not None and has_ffmpeg)
         self.apply_all.setEnabled(len(self.files) > 1)
+        self.measure_button.setEnabled(entry is not None and has_ffmpeg)
+        if entry:
+            video = entry[0].video
+            self.panel.easy.set_hdr(bool(video and video.is_hdr))
         if not entry:
             self.estimate.setText("Ajoute un fichier pour commencer.")
             self.warnings.setText("" if has_ffmpeg else "FFmpeg introuvable : indique son chemin dans Réglages.")
@@ -716,16 +750,95 @@ class ConvertPage(QWidget):
         media, sel = entry
         settings = self.panel.settings()
         errors, warnings = check(media, sel, settings)
+        key = self._measure_key(media, sel, settings)
+        if self._measuring and self._measuring[0] != key:
+            self._measuring[1].set()                # les réglages ont changé : mesure périmée
+        measured = self._measures.get(key)
+        self.measure_button.setEnabled(has_ffmpeg and not errors)
         if errors:
             self.estimate.setText("Réglages incompatibles")
-        else:
+        elif measured:
+            label = "Taille calculée" if measured.exact else "Taille mesurée"
+            self.estimate.setText(f"{label} : {human_size(measured.size)} "
+                                  f"(entre {human_size(measured.low)} et {human_size(measured.high)})")
+        elif not (self._measuring and self._measuring[0] == key):
             size, reliable = estimate_size(media, sel, settings)
-            note = "" if reliable else " environ (dépend du contenu)"
-            self.estimate.setText(f"Taille estimée : {human_size(size)}{note} pour "
-                                  f"{human_time(output_duration(media, sel))} de contenu")
+            if reliable:
+                self.estimate.setText(f"Taille calculée : environ {human_size(size)} pour "
+                                      f"{human_time(output_duration(media, sel))} de contenu")
+            # Jamais de chiffre deviné : sans calcul sûr, on mesure.
+            elif key in self._no_measure:
+                self.estimate.setText(self._no_measure[key])
+            elif self.runner.busy:
+                self.estimate.setText("Taille : sera mesurée après la conversion en cours")
+            elif not self.auto_measure:
+                self.estimate.setText("Taille : clique sur « Mesurer précisément »")
+            else:
+                self.estimate.setText("Calcul de la taille…")
+                if not self._measuring:
+                    self._measure_timer.start()
         self.warnings.setText("\n".join(["Impossible : " + e for e in errors] + ["Attention : " + w for w in warnings]))
         self.warnings.setVisible(bool(errors or warnings))
         self.encode_now.setEnabled(has_ffmpeg and not errors)
+
+    # ── Mesure de la taille ─────────────────────────────────────────────────
+    @staticmethod
+    def _measure_key(media, sel, settings) -> str:
+        return repr((media.path, sel, settings))
+
+    def toggle_measure(self):
+        self._measure_timer.stop()
+        if self._measuring:
+            key, cancel = self._measuring
+            self._no_measure[key] = "Mesure arrêtée"
+            cancel.set()
+            return
+        self._start_measure(asked=True)
+
+    def _auto_measure(self):
+        if not self._measuring and not self.runner.busy:
+            self._start_measure(asked=False)
+
+    def _start_measure(self, asked: bool):
+        entry = self.current()
+        if not entry:
+            return
+        media, sel = entry
+        settings = self.panel.settings()
+        sel = Selection(list(sel.audio), sel.default_audio, dict(sel.subtitles), list(sel.external_subs),
+                        sel.burn_external, sel.start, sel.end)
+        if check(media, sel, settings)[0]:
+            return
+        key, cancel = self._measure_key(media, sel, settings), threading.Event()
+        self._no_measure.pop(key, None)
+        self._measuring = (key, cancel)
+        self.measure_button.setText("Arrêter la mesure")
+        self.estimate.setText("Calcul de la taille…")
+
+        def done(result, error):
+            self._measuring = None
+            self.measure_button.setText("Mesurer précisément")
+            if result:
+                self._measures[key] = result
+            elif error and not isinstance(error, Cancelled):
+                self._no_measure[key] = "Taille impossible à mesurer pour ce fichier"
+            self.refresh_summary()
+            if asked and error and not isinstance(error, Cancelled):
+                QMessageBox.warning(self, "Mesure impossible", str(error))
+
+        run_async(lambda: measure(media, sel, settings, self._relay.progress.emit, cancel), done)
+
+    def _measure_progress(self, done: int, total: int, partial):
+        if not self._measuring or self._measuring[1].is_set():
+            return
+        # Pas de chiffre provisoire : sur un contenu variable, il peut être faux d'un quart.
+        self.estimate.setText(f"Calcul de la taille… {done * 100 // total} %")
+
+    def stop_measure(self):
+        self.auto_measure = False
+        self._measure_timer.stop()
+        if self._measuring:
+            self._measuring[1].set()
 
     def make_jobs(self, media: MediaFile, sel: Selection, taken: set[str]) -> list[Job]:
         settings = self.panel.settings()
@@ -747,11 +860,18 @@ class ConvertPage(QWidget):
             output = unique_output(folder, stem, cont.ext, taken)
             taken.add(os.path.normcase(output))
             command = build_command(media, variant, settings, partial_path(output))
-            jobs.append(Job(title=media.name, output=output, command=command,
-                            duration=output_duration(media, variant)))
+            job = Job(title=media.name, output=output, command=command, duration=output_duration(media, variant))
+            if needs_two_passes(media, settings):
+                stats = str(Path(tempfile.gettempdir()) / f"cvc_passe_{uuid.uuid4().hex[:8]}")
+                job.analysis, job.command = two_pass(command, stats)
+                job.cleanup += pass_files(stats)
+            jobs.append(job)
         return jobs
 
     def enqueue(self, rows, now: bool = False):
+        self._measure_timer.stop()
+        if now and self._measuring:
+            self._measuring[1].set()                # la conversion passe avant la mesure
         taken = self.runner.reserved_outputs()
         jobs, problems = [], []
         for row in rows:

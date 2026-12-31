@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 from .engine import MediaFile, Stream, require_binary
@@ -102,7 +102,8 @@ class Settings:
     """Réglages de sortie, communs à tous les fichiers (et enregistrables en profil)."""
     container: str = "mkv"
     video_encoder: str = "libx265"
-    rate_mode: str = "quality"          # quality | bitrate
+    rate_mode: str = "quality"          # quality | bitrate | size
+    target_mb: int = 1500               # taille visée en Mo (mode « size »)
     quality: int = 23
     video_bitrate: int = 5000           # kbit/s
     speed: str = "balanced"             # fast | balanced | slow
@@ -123,6 +124,23 @@ class Settings:
     keep_chapters: bool = True
     hw_decode: bool = True
     extra: str = ""
+    # Réglages experts : vide ou zéro = laisser l'encodeur décider.
+    preset: str = ""
+    tune: str = ""
+    profile: str = ""
+    level: str = ""
+    gop: int = 0
+    bframes: int = -1
+    refs: int = 0
+    maxrate: int = 0                    # kbit/s
+    bufsize: int = 0                    # kbit
+    lookahead: int = 0
+    multipass: str = ""
+    temporal_aq: bool = False
+    sample_rate: int = 0
+    volume: int = 0                     # dB
+    normalize: bool = False
+    threads: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -156,6 +174,66 @@ def output_duration(media: MediaFile, sel: Selection) -> float:
     if media.duration > 0:
         end = min(end, media.duration)
     return max(0.0, end - sel.start)
+
+
+_X26X = ("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow")
+_NVENC = ("p1", "p2", "p3", "p4", "p5", "p6", "p7")
+
+
+def encoder_options(encoder: str) -> dict[str, tuple[str, ...]]:
+    """Réglages experts réellement acceptés par un encodeur (valeurs possibles, () = nombre libre)."""
+    options: dict[str, tuple[str, ...]] = {}
+    if encoder in ("libx264", "libx265"):
+        options = {"preset": _X26X, "gop": (), "bframes": (), "refs": (), "maxrate": (), "bufsize": ()}
+        options["tune"] = (("film", "animation", "grain", "stillimage", "fastdecode", "zerolatency")
+                           if encoder == "libx264" else ("grain", "animation", "fastdecode", "zerolatency"))
+        if encoder == "libx264":
+            options |= {"profile": ("baseline", "main", "high"), "level": ("3.0", "3.1", "4.0", "4.1", "5.0", "5.1")}
+    elif encoder.endswith("_nvenc"):
+        options = {"preset": _NVENC, "tune": ("hq", "ll", "ull"), "gop": (), "bframes": (), "maxrate": (),
+                   "bufsize": (), "lookahead": (), "multipass": ("disabled", "qres", "fullres"),
+                   "temporal_aq": ()}
+        if encoder == "h264_nvenc":
+            options |= {"profile": ("baseline", "main", "high"), "level": ("3.0", "3.1", "4.0", "4.1", "5.0", "5.1")}
+    elif encoder.endswith("_qsv"):
+        options = {"preset": ("veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"), "gop": (),
+                   "bframes": (), "maxrate": (), "bufsize": ()}
+    elif encoder == "libsvtav1":
+        options = {"preset": tuple(str(n) for n in range(2, 14)), "gop": ()}
+    elif encoder in ("libvpx-vp9", "mpeg4", "mpeg2video", "h264_amf", "hevc_amf", "av1_amf"):
+        options = {"gop": (), "maxrate": (), "bufsize": ()}
+    if encoder != "copy" and not encoder.endswith(("_nvenc", "_qsv", "_amf")):
+        options["threads"] = ()
+    return options
+
+
+# ── Taille visée ─────────────────────────────────────────────────────────────
+
+def audio_rate(media: MediaFile, sel: Selection, s: Settings) -> float:
+    """Débit total attendu des pistes audio retenues, en bit/s."""
+    cont = CONTAINERS[s.container]
+    tracks = sel.audio if cont.audio else []
+    total = 0.0
+    for index in tracks if cont.multi_audio else tracks[:1]:
+        stream = media.stream(index)
+        encoder = track_audio_encoder(stream, s)
+        if encoder == "copy":
+            total += stream.bit_rate or 192000
+        elif encoder in LOSSLESS_AUDIO:
+            channels = s.audio_channels or stream.channels or 2
+            rate = s.sample_rate or stream.sample_rate or 48000
+            total += rate * channels * (24 if "24" in encoder else 16) * (1 if encoder.startswith("pcm") else 0.6)
+        else:
+            total += s.audio_bitrate * 1000
+    return total
+
+
+def target_bitrate(media: MediaFile, sel: Selection, s: Settings) -> int:
+    """Débit vidéo (kbit/s) pour que le fichier complet fasse « target_mb » Mo (1 Mo = 1024² octets)."""
+    duration = output_duration(media, sel)
+    if duration <= 0:
+        return 0
+    return int((s.target_mb * 1024 * 1024 * 8 * 0.99 / duration - audio_rate(media, sel, s)) / 1000)
 
 
 # ── Compatibilité ────────────────────────────────────────────────────────────
@@ -197,6 +275,25 @@ def subtitle_codec(codec: str, container: str) -> str | None:
     return None
 
 
+def quality_word(encoder: str, value: int) -> str:
+    """Ce que vaut une valeur CRF / CQ pour cet encodeur, en clair (valeur basse = meilleure image)."""
+    info = VIDEO_ENCODERS[encoder]
+    low, high = info.quality_range
+    gap = value - info.default_quality
+    step = (high - info.default_quality) / 28          # 1.0 pour l'échelle 0-51 de x265
+    if gap <= -7 * step:
+        return "maximale, fichier très gros"
+    if gap <= -3 * step:
+        return "très haute"
+    if gap <= 3 * step:
+        return "haute, conseillée"
+    if gap <= 7 * step:
+        return "correcte"
+    if gap <= 12 * step:
+        return "faible"
+    return "très mauvaise"
+
+
 def check(media: MediaFile, sel: Selection, settings: Settings) -> tuple[list[str], list[str]]:
     """Retourne (erreurs bloquantes, avertissements)."""
     errors: list[str] = []
@@ -227,6 +324,16 @@ def check(media: MediaFile, sel: Selection, settings: Settings) -> tuple[list[st
             family = VIDEO_ENCODERS[settings.video_encoder].family
             if not settings.ten_bit or family == "h264":
                 warnings.append("Source HDR : active la conversion HDR → SDR, ou garde le 10 bits en H.265/AV1.")
+
+    if (cont.video and video and settings.rate_mode == "size" and settings.video_encoder != "copy"
+            and settings.container != "gif" and media.duration and target_bitrate(media, sel, settings) < 50):
+        errors.append("Taille visée trop petite pour cette durée : augmente-la ou réduis le son.")
+
+    if (cont.video and video and settings.rate_mode == "quality" and settings.container != "gif"
+            and settings.video_encoder not in ("copy", "prores_ks")
+            and quality_word(settings.video_encoder, settings.quality) in ("faible", "très mauvaise")):
+        warnings.append(f"Qualité d'image {quality_word(settings.video_encoder, settings.quality)} : "
+                        "pousse le curseur « Qualité » vers la droite.")
 
     if sel.audio and cont.audio:
         if settings.audio_encoder == "copy":
@@ -329,6 +436,24 @@ def pixel_format(encoder: str, s: Settings) -> str:
     return "yuv420p"
 
 
+def _expert_args(s: Settings) -> list[str]:
+    allowed = encoder_options(s.video_encoder)
+    args: list[str] = []
+    for name, flag in (("tune", "-tune"), ("profile", "-profile:v"), ("level", "-level"), ("gop", "-g"),
+                       ("refs", "-refs"), ("lookahead", "-rc-lookahead"), ("multipass", "-multipass"),
+                       ("threads", "-threads")):
+        value = getattr(s, name)
+        if value and name in allowed and (not allowed[name] or value in allowed[name]):
+            args += [flag, str(value)]
+    if s.bframes >= 0 and "bframes" in allowed:
+        args += ["-bf", str(s.bframes)]
+    if s.temporal_aq and "temporal_aq" in allowed:
+        args += ["-temporal-aq", "1"]
+    if s.maxrate and "maxrate" in allowed:
+        args += ["-maxrate", f"{s.maxrate}k", "-bufsize", f"{s.bufsize or s.maxrate * 2}k"]
+    return args
+
+
 def video_args(s: Settings) -> list[str]:
     enc, q = s.video_encoder, s.quality
     by_speed = lambda fast, balanced, slow: {"fast": fast, "balanced": balanced, "slow": slow}[s.speed]
@@ -361,7 +486,12 @@ def video_args(s: Settings) -> list[str]:
         args += ["-profile:v", str(q)]
     else:   # mpeg4, mpeg2video
         args += rate if bitrate else ["-q:v", str(q)]
-    return args
+    if enc == "libvpx-vp9" and s.maxrate and not bitrate:
+        args[args.index("-b:v") + 1] = f"{s.maxrate}k"      # VP9 refuse un plafond avec « -b:v 0 »
+    # Un preset expert remplace celui déduit de la vitesse ; FFmpeg retient la dernière valeur.
+    if s.preset and s.preset in encoder_options(enc).get("preset", ()):
+        args[args.index("-preset") + 1] = s.preset
+    return args + _expert_args(s)
 
 
 def _audio_args(media: MediaFile, sel: Selection, s: Settings, tracks: list[int]) -> list[str]:
@@ -372,6 +502,12 @@ def _audio_args(media: MediaFile, sel: Selection, s: Settings, tracks: list[int]
         args += [f"-c:a:{out}", encoder]
         if encoder == "copy":
             continue
+        chain = []
+        if s.volume:
+            chain.append(f"volume={s.volume}dB")
+        if s.normalize:
+            chain.append("loudnorm=I=-16:TP=-1.5:LRA=11")
+            chain.append(f"aresample={s.sample_rate or 48000}")      # loudnorm sort en 192 kHz
         channels = s.audio_channels if s.audio_channels and stream.channels > s.audio_channels else 0
         limit = {"libmp3lame": 2, "ac3": 6, "eac3": 6}.get(encoder)
         if limit and (channels or stream.channels) > limit:
@@ -380,7 +516,11 @@ def _audio_args(media: MediaFile, sel: Selection, s: Settings, tracks: list[int]
             args += [f"-ac:a:{out}", str(channels)]
         if encoder == "libopus":
             # libopus refuse les dispositions « 5.1(side) » courantes sur les films.
-            args += [f"-filter:a:{out}", "aformat=channel_layouts=7.1|5.1|stereo|mono"]
+            chain.append("aformat=channel_layouts=7.1|5.1|stereo|mono")
+        if chain:
+            args += [f"-filter:a:{out}", ",".join(chain)]
+        if s.sample_rate and encoder != "libopus":                   # Opus impose 48 kHz
+            args += [f"-ar:a:{out}", str(s.sample_rate)]
         if encoder not in LOSSLESS_AUDIO:
             args += [f"-b:a:{out}", f"{s.audio_bitrate}k"]
     return args
@@ -390,6 +530,9 @@ def build_command(media: MediaFile, sel: Selection, s: Settings, output: str) ->
     errors, _ = check(media, sel, s)
     if errors:
         raise ValueError("\n".join(errors))
+    if s.rate_mode == "size":
+        # Calculé sur la durée demandée ; « measure » fournit le débit déjà résolu.
+        s = replace(s, rate_mode="bitrate", video_bitrate=max(50, target_bitrate(media, sel, s)))
     cont = CONTAINERS[s.container]
     video = media.video if cont.video else None
     copy_video = s.video_encoder == "copy" and s.container != "gif"
@@ -477,6 +620,27 @@ def build_command(media: MediaFile, sel: Selection, s: Settings, output: str) ->
     return args
 
 
+TWO_PASS_ENCODERS = ("libx264", "libx265")
+
+
+def needs_two_passes(media: MediaFile, s: Settings) -> bool:
+    """Taille visée avec x264/x265 : deux passes, pour tomber juste."""
+    return bool(s.rate_mode == "size" and s.video_encoder in TWO_PASS_ENCODERS and CONTAINERS[s.container].video
+                and s.container != "gif" and media.video)
+
+
+def two_pass(command: list[str], stats: str) -> tuple[list[str], list[str]]:
+    """(analyse sans fichier produit, encodage final) à partir d'une commande en une passe."""
+    body, output = command[:-1], command[-1]
+    return (body + ["-pass", "1", "-passlogfile", stats, "-f", "null", "-"],
+            body + ["-pass", "2", "-passlogfile", stats, output])
+
+
+def pass_files(stats: str) -> list[str]:
+    return [stats + suffix for suffix in ("-0.log", "-0.log.mbtree", "-0.log.cutree", "-0.log.temp",
+                                          "-0.log.mbtree.temp", "-0.log.cutree.temp")]
+
+
 def video_family(media: MediaFile, s: Settings) -> str:
     if s.video_encoder == "copy":
         return media.video.codec if media.video else ""
@@ -495,6 +659,9 @@ def estimate_size(media: MediaFile, sel: Selection, s: Settings) -> tuple[float,
             total += source
         elif s.rate_mode == "bitrate":
             total += s.video_bitrate * 1000
+        elif s.rate_mode == "size" and s.container != "gif":
+            total += max(50, target_bitrate(media, sel, s)) * 1000
+            reliable = s.video_encoder in TWO_PASS_ENCODERS
         else:
             reliable = False
             enc = VIDEO_ENCODERS.get(s.video_encoder)
@@ -505,17 +672,13 @@ def estimate_size(media: MediaFile, sel: Selection, s: Settings) -> tuple[float,
             width = video.width * height / video.height if video.height else video.width
             factor = 2 ** ((enc.default_quality - s.quality) / 6) if family in ("h264", "hevc", "av1", "vp9") else 1
             total += bpp * factor * width * height * min(video.fps or 25, 120)
-    tracks = sel.audio if cont.audio else []
-    for index in tracks if cont.multi_audio else tracks[:1]:
-        stream = media.stream(index)
-        encoder = track_audio_encoder(stream, s)
-        if encoder == "copy":
-            total += stream.bit_rate or 192000
-        elif encoder in LOSSLESS_AUDIO:
-            channels = stream.channels or 2
-            total += (stream.sample_rate or 48000) * channels * 16 * (1 if encoder.startswith("pcm") else 0.6)
-        else:
-            total += s.audio_bitrate * 1000
+    total += audio_rate(media, sel, s)
+    # Sans débit déclaré pour une piste copiée (fréquent en MKV : DTS-HD, FLAC…), le calcul n'est qu'une supposition.
+    if cont.audio and any(track_audio_encoder(media.stream(i), s) in ("copy", *LOSSLESS_AUDIO) for i in sel.audio):
+        reliable = reliable and all(media.stream(i).bit_rate and track_audio_encoder(media.stream(i), s) == "copy"
+                                    for i in sel.audio)
+    if cont.video and video and s.video_encoder == "copy" and s.container != "gif" and not video.bit_rate:
+        reliable = False
     return duration * total / 8 * 1.01, reliable
 
 

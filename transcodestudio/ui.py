@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QPixmap, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
@@ -21,6 +21,7 @@ from .theme import MODES, TEXT_SCALES, manager
 from .tools_page import ToolsPage
 from .widgets import Card, Combo, button, muted, run_async
 
+ASSETS = Path(__file__).resolve().parent / "assets"
 CONFIG_PATH = Path.home() / ".transcodestudio.json"
 
 
@@ -52,6 +53,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"Crazy Videos Converter {__version__}")
+        self.setWindowIcon(QIcon(str(ASSETS / "icon.png")))
         self.config = load_config()
         engine.custom_paths.update(ffmpeg=self.config.get("ffmpeg", ""), ffprobe=self.config.get("ffprobe", ""))
         self.runner = QueueRunner(self)
@@ -77,8 +79,16 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(int(156 * min(manager.scale, 1.15)))
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(10, 16, 10, 12)
+        logo = QLabel()
+        picture = QPixmap(str(ASSETS / "logo.png")).scaled(112, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        picture.setDevicePixelRatio(2.0)
+        logo.setPixmap(picture)
+        logo.setAccessibleName("Logo Crazy Videos Converter")
+        logo.setAlignment(Qt.AlignCenter)
+        side.addWidget(logo)
         brand = QLabel("Crazy Videos\nConverter")
         brand.setObjectName("brand")
+        brand.setAlignment(Qt.AlignCenter)
         side.addWidget(brand)
         side.addSpacing(14)
         shell.addWidget(sidebar)
@@ -118,7 +128,8 @@ class MainWindow(QMainWindow):
         self._theme_changed()
 
         if "settings" in self.config:
-            self.convert.panel.apply(Settings.from_dict(self.config["settings"]))
+            self.convert.panel.restore(Settings.from_dict(self.config["settings"]), self.config.get("easy", {}),
+                                       self.config.get("explain", True))
         self.resize(1440, 900)
         self.setMinimumSize(1100, 720)
         if self.config.get("geometry"):
@@ -301,7 +312,9 @@ class MainWindow(QMainWindow):
         run_async(lambda: (engine.detect_encoders(), engine.has_filter("zscale")), done)
 
     def save_config(self):
-        self.config.update(settings=self.convert.panel.settings().to_dict(), output=self.convert.output.text(),
+        panel = self.convert.panel
+        self.config.update(settings=panel._expert_settings().to_dict(), easy=panel.easy.state(),
+                           explain=panel.explain.isChecked(), output=self.convert.output.text(),
                            same_folder=self.convert.same_folder.isChecked(),
                            geometry=bytes(self.saveGeometry().toBase64()).decode())
         try:
@@ -315,6 +328,7 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.Yes:
                 event.ignore()
                 return
+        self.convert.stop_measure()
         self.convert.player.stop()
         self.tools.player.stop()
         self.runner.shutdown()
